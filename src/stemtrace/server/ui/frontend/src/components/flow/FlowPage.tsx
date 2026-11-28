@@ -227,7 +227,6 @@ export function FlowPage({ nodes, rootId, view }: FlowPageProps): ReactElement {
                 centreOn(failure.task_id)
               }}
             >
-              <Icon name="jump" size={13} />
               Jump to failure
             </button>
             <div

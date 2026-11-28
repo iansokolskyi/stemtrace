@@ -58,7 +58,6 @@ export function TaskHeader({ task, flowRootId, childCount = 0 }: TaskHeaderProps
       <div className="flex max-w-full flex-wrap gap-1.5">
         {flowRootId && hasFlow && (
           <Link to="/flows/$rootId" params={{ rootId: flowRootId }} className={BUTTON_PRIMARY}>
-            <Icon name="flow" size={13} />
             Open flow
           </Link>
         )}
@@ -68,7 +67,6 @@ export function TaskHeader({ task, flowRootId, childCount = 0 }: TaskHeaderProps
             search={{ hostname: task.hostname, ...carried }}
             className={BUTTON_QUIET}
           >
-            <Icon name="server" size={13} className="flex-none" />
             <span className="min-w-0 truncate" title={task.hostname}>
               Worker {shortHost(task.hostname)}
             </span>
@@ -80,7 +78,6 @@ export function TaskHeader({ task, flowRootId, childCount = 0 }: TaskHeaderProps
             search={{ name_exact: task.name, ...carried }}
             className={BUTTON_QUIET}
           >
-            <Icon name="list" size={13} />
             All runs of this task
           </Link>
         )}
