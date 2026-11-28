@@ -682,16 +682,16 @@ def test_the_reference_store_lists_every_change_whatever_the_host_speed(
 
     The gate lasts as long as the last compute took (see ``_cached_flow_times_locked``),
     so a reference on the real clock served an old list after a change on a slow
-    host. This host's first compute takes 10 s and its next readings are 1 s apart.
+    host. The store's default clock is bound at definition time, so only a really
+    slow compute (one 50 ms sleep) can stretch it.
     """
-    readings = iter([0.0, 10.0])
-    last = [10.0]
+    compute = GraphStore._flow_times_locked
 
-    def slow_host() -> float:
-        last[0] = next(readings, last[0] + 1.0)
-        return last[0]
+    def slow_compute(self: GraphStore) -> dict[str, tuple[datetime, datetime]]:
+        time.sleep(0.05)
+        return compute(self)
 
-    monkeypatch.setattr(time, "monotonic", slow_host)
+    monkeypatch.setattr(GraphStore, "_flow_times_locked", slow_compute)
     store = ungated_store()
     store.add_event(_ev("a", 3 * HOUR))
     store.add_event(_ev("b", 2 * HOUR))
