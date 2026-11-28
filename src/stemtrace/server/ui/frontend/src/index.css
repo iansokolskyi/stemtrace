@@ -17,6 +17,7 @@
   --color-track: var(--track);
   --color-hover: var(--hover);
   --color-press: var(--press);
+  --color-skeleton: var(--skeleton);
   --color-scrim: var(--scrim);
   --color-sprout: var(--sprout);
   --color-success: var(--success);

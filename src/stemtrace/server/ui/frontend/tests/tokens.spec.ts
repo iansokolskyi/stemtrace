@@ -154,6 +154,15 @@ for (const mode of ['light', 'dark'] as const) {
     expect(contrast(t.muted, t.band), 'muted on band').toBeGreaterThanOrEqual(4.5)
   })
 
+  test(`skeleton blocks stand out from the surfaces they load on (${mode})`, () => {
+    const t = parseTokens(CSS, mode)
+    // Spec gap: the brief names no floor beyond "visible"; 1.25:1 is the chosen value.
+    // `raised` on `surface` was 1.12:1 in dark.
+    for (const bg of ['surface', 'bg']) {
+      expect(contrast(t.skeleton, t[bg]), `skeleton on ${bg}`).toBeGreaterThanOrEqual(1.25)
+    }
+  })
+
   test(`success and failure keep one hue in both themes (${mode})`, () => {
     const t = parseTokens(CSS, mode)
     expect(t.success).toBe('#30a46c')

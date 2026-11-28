@@ -234,7 +234,7 @@ test.describe('Shared loading skeleton', () => {
       expect(await skeleton.locator('[data-skeleton-block]').count()).toBeGreaterThanOrEqual(3)
       await expect(skeleton.locator('[data-skeleton-block]').first()).toHaveCSS(
         'background-color',
-        await token(page, 'raised'),
+        await token(page, 'skeleton'),
       )
       await expect(page.getByText(/^Loading/)).toHaveCount(0)
       await expect(page.locator('.animate-spin')).toHaveCount(0)
