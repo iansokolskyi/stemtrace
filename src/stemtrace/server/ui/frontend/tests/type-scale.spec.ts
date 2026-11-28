@@ -16,11 +16,15 @@ test.skip(process.env.E2E_MODE === 'real', 'Mock-mode fixtures')
 
 const PAGES = ['/', '/executions', '/workers', '/anomalies', '/registry', '/flows']
 
-async function open(page: Page, path: string): Promise<void> {
+async function open(page: Page, path: string, withAnomaly = false): Promise<void> {
   const api = await setupMockApi(page)
   api.clearTasks()
   const scenario = spikeScenario()
   api.addTasks(spikeTasks(scenario).tasks)
+  // A sub-heading exists only where two lists share the card.
+  if (withAnomaly) {
+    api.setAnomalies([createAnomaly('unregistered', { name: 'billing.tasks.sync_invoices' })])
+  }
   await mockOverview(page, scenario)
   await page.goto(path)
 }
@@ -59,12 +63,12 @@ for (const path of PAGES) {
 
 test.describe('Overview heading levels', () => {
   test('section head, sub-heading and exception class differ in level', async ({ page }) => {
-    await open(page, '/')
+    await open(page, '/', true)
     const wrong = page.getByRole('heading', { name: 'What’s wrong', level: 2 })
     await expect(wrong).toHaveCSS('font-size', '15px')
     await expect(wrong).toHaveCSS('font-weight', '600')
 
-    const sub = page.getByRole('heading', { name: 'Failures by exception', level: 3 })
+    const sub = page.getByRole('heading', { name: 'Failures', level: 3 })
     await expect(sub).toHaveCSS('font-size', '13px')
     await expect(sub).toHaveCSS('font-weight', '500')
     await expect(sub).toHaveCSS('color', await tokenColour(page, 'ink'))

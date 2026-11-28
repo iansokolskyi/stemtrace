@@ -1,0 +1,393 @@
+import { expect, type Locator, type Page, test } from '@playwright/test'
+
+import { flowNode } from './fixtures/flow'
+import { reallocationFlow, serveFlow } from './fixtures/flow-graphs'
+import { setupMockApi } from './fixtures/mock-api'
+import { createAnomaly, createSuccessTask } from './fixtures/mock-data'
+import { mockOverview, spikeScenario, spikeTasks } from './fixtures/overview'
+import { openTask, successTask, tokenColour } from './fixtures/task-page'
+
+/**
+ * Card structure (restyle PR 4b): a card with one list has no sub-heading, headings have more
+ * space above than below, boxes are not nested, secondary buttons carry no decorative icon, icons
+ * share one stroke width and no text is bolder than 600. Mock mode only.
+ */
+
+test.skip(process.env.E2E_MODE === 'real', 'Mock-only test')
+
+type Api = Awaited<ReturnType<typeof setupMockApi>>
+
+async function openOverview(
+  page: Page,
+  { anomalies = false, width = 1280 }: { anomalies?: boolean; width?: number } = {},
+): Promise<Api> {
+  await page.setViewportSize({ width, height: 900 })
+  const api = await setupMockApi(page)
+  api.clearTasks()
+  const scenario = spikeScenario()
+  const { tasks, failedId } = spikeTasks(scenario)
+  api.addTasks(tasks)
+  if (anomalies) {
+    api.setAnomalies([
+      createAnomaly('stuck', {
+        task_id: failedId,
+        name: 'tests.flow.step_2',
+        hostname: 'worker-1',
+        elapsed_ms: 41 * 60_000,
+        threshold_ms: 22 * 60_000,
+      }),
+      createAnomaly('unregistered', { name: 'billing.tasks.sync_invoices', task_count: 6 }),
+    ])
+  }
+  await mockOverview(page, scenario)
+  await page.goto('/')
+  await expect(page.getByTestId('chart-bar')).toHaveCount(12)
+  await expect(page.getByTestId('worker-strip')).toBeVisible()
+  if (anomalies) await expect(page.getByTestId('overview-anomaly')).toHaveCount(2)
+  return api
+}
+
+const wrong = (page: Page): Locator => page.getByRole('region', { name: 'What’s wrong' })
+const headers = (table: Locator): Promise<string[]> =>
+  table.getByRole('columnheader').allInnerTexts()
+
+async function padding(locator: Locator): Promise<{ top: number; bottom: number }> {
+  return locator.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return {
+      top: Number.parseFloat(style.paddingTop),
+      bottom: Number.parseFloat(style.paddingBottom),
+    }
+  })
+}
+
+test.describe('H1: a card with one list has no sub-heading', () => {
+  test('failures only: no sub-heading and no count, the table follows the title', async ({
+    page,
+  }) => {
+    await openOverview(page)
+    await expect(wrong(page).getByRole('heading', { level: 2 })).toHaveText('What’s wrong')
+    await expect(wrong(page).getByRole('heading', { level: 3 })).toHaveCount(0)
+    await expect(page.getByTestId('failures-count')).toHaveCount(0)
+    await expect(wrong(page).getByRole('table', { name: 'Failures by exception' })).toBeVisible()
+  })
+
+  test('failures and anomalies: each list gets a sub-heading with a muted count beside it', async ({
+    page,
+  }) => {
+    await openOverview(page, { anomalies: true })
+    await expect(wrong(page).getByRole('heading', { level: 3 })).toHaveText([
+      'Failures',
+      'Anomalies',
+    ])
+    await expect(page.getByTestId('failures-count')).toHaveText('3')
+    await expect(page.getByTestId('anomalies-count')).toHaveText('2')
+    await expect(page.getByTestId('failures-count')).toHaveCSS(
+      'color',
+      await tokenColour(page, 'muted'),
+    )
+  })
+
+  test('the card title row carries no summary sentence', async ({ page }) => {
+    await openOverview(page, { anomalies: true })
+    await expect(wrong(page)).not.toContainText('failing exception')
+    await expect(wrong(page)).not.toContainText('anomalies now')
+  })
+})
+
+test.describe('H5: the Overview failures table', () => {
+  test('has Exception, Task, Count and Last seen, with no First seen', async ({ page }) => {
+    await openOverview(page)
+    expect(await headers(wrong(page).getByRole('table'))).toEqual([
+      'Exception',
+      'Task',
+      'Count',
+      'Last seen',
+    ])
+  })
+})
+
+test.describe('D1: no box in a box', () => {
+  test('worker cells are flat: no fill of their own, no corners, a rule above', async ({
+    page,
+  }) => {
+    await openOverview(page)
+    const cells = page.getByTestId('worker-strip').getByRole('button')
+    expect(await cells.count()).toBeGreaterThan(0)
+    for (const cell of await cells.all()) {
+      await expect(cell).toHaveCSS('border-radius', '0px')
+      await expect(cell).toHaveCSS('border-top-width', '1px')
+      await expect(cell).toHaveCSS('border-top-color', await tokenColour(page, 'rule'))
+      const fill = await cell.evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(fill).not.toBe(await tokenColour(page, 'raised'))
+    }
+  })
+
+  test('the two lists of a wide card are split by a rule, not boxed', async ({ page }) => {
+    await openOverview(page, { anomalies: true, width: 1600 })
+    const list = page.getByTestId('overview-anomalies')
+    await expect(list).toHaveCSS('border-left-width', '1px')
+    await expect(list).toHaveCSS('border-left-color', await tokenColour(page, 'rule'))
+    await expect(list).toHaveCSS('border-radius', '0px')
+  })
+
+  test('stacked at 1280, the anomalies list sits under a rule', async ({ page }) => {
+    await openOverview(page, { anomalies: true })
+    await expect(page.getByTestId('overview-anomalies')).toHaveCSS('border-top-width', '1px')
+  })
+})
+
+test.describe('H4: more space above a heading than below it', () => {
+  test('Overview card titles and sub-headings', async ({ page }) => {
+    await openOverview(page, { anomalies: true })
+    const titles = page.getByRole('heading', { level: 2 })
+    const subs = wrong(page).getByRole('heading', { level: 3 })
+    expect(await titles.count()).toBeGreaterThanOrEqual(4)
+    for (const heading of [...(await titles.all()), ...(await subs.all())]) {
+      const { top, bottom } = await padding(heading.locator('xpath=..'))
+      expect(top, await heading.innerText()).toBeGreaterThan(bottom)
+    }
+  })
+
+  test('task page panel titles', async ({ page }) => {
+    await openTask(page, successTask({ queue_wait_ms: 1000, runtime_ms: 2000 }))
+    const titles = page.getByRole('heading', { level: 2 })
+    expect(await titles.count()).toBeGreaterThanOrEqual(1)
+    for (const heading of await titles.all()) {
+      const { top, bottom } = await padding(heading.locator('xpath=..'))
+      expect(top, await heading.innerText()).toBeGreaterThan(bottom)
+    }
+  })
+
+  test('flow timeline title', async ({ page }) => {
+    const graph = reallocationFlow()
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await setupMockApi(page, { useDefaults: false })
+    await serveFlow(page, graph)
+    await page.routeWebSocket(/\/ws$/, (ws) => ws.close())
+    await page.goto(`/flows/${encodeURIComponent(graph.root_id)}`)
+    await flowNode(page, 'root').waitFor({ state: 'attached' })
+    const title = page.getByRole('heading', { level: 2 }).first()
+    const { top, bottom } = await padding(title.locator('xpath=..'))
+    expect(top).toBeGreaterThan(bottom)
+  })
+})
+
+test.describe('D3: the Anomalies tile has no filler line', () => {
+  test('it shows the label, the count and the kinds, and no fixed list of kinds', async ({
+    page,
+  }) => {
+    await openOverview(page, { anomalies: true })
+    const tile = page.getByTestId('kpi-tiles').getByRole('button', { name: /Anomalies/ })
+    await expect(tile).toContainText('1 stuck, 1 unregistered')
+    await expect(tile).not.toContainText('stuck, interrupted, unregistered')
+  })
+
+  test('with none it says None and nothing else', async ({ page }) => {
+    await openOverview(page)
+    const tile = page.getByTestId('kpi-tiles').getByRole('button', { name: /Anomalies/ })
+    await expect(tile).toHaveText('Anomalies0None')
+  })
+})
+
+test.describe('E1: no decorative icons on text buttons', () => {
+  const noIcon = async (locator: Locator): Promise<void> => {
+    await expect(locator).toBeVisible()
+    await expect(locator.locator('svg')).toHaveCount(0)
+  }
+
+  test('anomalies page links', async ({ page }) => {
+    await page.routeWebSocket(/\/ws$/, () => {})
+    const api = await setupMockApi(page, { useDefaults: false })
+    const task = createSuccessTask('media.tasks.transcode_upload')
+    task.state = 'STARTED'
+    task.hostname = 'celery@gpu-2'
+    api.addTasks([task])
+    api.setAnomalies([
+      createAnomaly('stuck', {
+        task_id: task.task_id,
+        name: task.name,
+        hostname: 'celery@gpu-2',
+        elapsed_ms: 41 * 60_000,
+        threshold_ms: 66 * 60_000,
+      }),
+      createAnomaly('unregistered', { name: 'billing.tasks.sync_invoices_v2' }),
+      createAnomaly('no_workers_online', { task_count: 3 }),
+    ])
+    await page.goto('/anomalies')
+    for (const name of [/^Open task/, /^Worker /, /^Registry$/]) {
+      await noIcon(page.getByTestId('anomaly-item').getByRole('link', { name }).first())
+    }
+    // The fleet item is the banner above the list.
+    for (const name of [/^Workers$/, /^Waiting tasks$/]) {
+      await noIcon(page.getByTestId('fleet-banner').getByRole('link', { name }))
+    }
+    await noIcon(
+      page
+        .getByTestId('anomaly-item')
+        .getByRole('link', { name: /^All runs/ })
+        .first(),
+    )
+  })
+
+  test('task page header links', async ({ page }) => {
+    await openTask(page, successTask({ hostname: 'celery@worker-1', flow_root_id: 'root-abc' }))
+    const header = page.getByRole('heading', { level: 1 }).locator('xpath=ancestor::header[1]')
+    for (const name of [/^Open flow$/, /^Worker /, /^All runs of this task$/]) {
+      await noIcon(header.getByRole('link', { name }))
+    }
+    // The copy button is icon-only, so it keeps its icon and its accessible name.
+    await expect(header.getByRole('button', { name: 'Copy task ID' }).locator('svg')).toHaveCount(1)
+  })
+
+  test('Jump to failure and Filter', async ({ page }) => {
+    const graph = reallocationFlow()
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await setupMockApi(page, { useDefaults: false })
+    await serveFlow(page, graph)
+    await page.routeWebSocket(/\/ws$/, (ws) => ws.close())
+    await page.goto(`/flows/${encodeURIComponent(graph.root_id)}`)
+    await noIcon(page.getByRole('button', { name: 'Jump to failure' }))
+    await expect(page.getByRole('group', { name: 'Zoom' }).locator('svg')).toHaveCount(2)
+
+    await page.goto('/executions')
+    await noIcon(page.getByRole('button', { name: 'Filter', exact: true }))
+  })
+})
+
+test.describe('F1: one icon stroke width', () => {
+  const strokes = (page: Page): Promise<string[]> =>
+    page
+      .locator('svg[stroke="currentColor"]')
+      .evaluateAll((svgs) => [...new Set(svgs.map((svg) => getComputedStyle(svg).strokeWidth))])
+
+  test('Overview, with failed rows, offline workers and anomalies', async ({ page }) => {
+    await openOverview(page, { anomalies: true })
+    expect(await page.locator('svg[stroke="currentColor"]').count()).toBeGreaterThan(5)
+    expect(await strokes(page)).toEqual(['2px'])
+  })
+
+  test('task page with the stuck callout', async ({ page }) => {
+    const task = createSuccessTask('media.tasks.transcode_upload')
+    task.anomaly = 'stuck'
+    task.state = 'STARTED'
+    task.hostname = 'celery@gpu-2'
+    const api = await setupMockApi(page, { useDefaults: false })
+    api.addTasks([task])
+    api.setAnomalies([
+      createAnomaly('stuck', {
+        task_id: task.task_id,
+        name: task.name,
+        hostname: 'celery@gpu-2',
+        elapsed_ms: 41 * 60_000,
+        threshold_ms: 66 * 60_000,
+      }),
+    ])
+    await page.goto(`/tasks/${task.task_id}`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByTestId('anomaly-callout')).toBeVisible()
+    expect(await strokes(page)).toEqual(['2px'])
+  })
+
+  test('flow diagram glyphs', async ({ page }) => {
+    const graph = reallocationFlow()
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await setupMockApi(page, { useDefaults: false })
+    await serveFlow(page, graph)
+    await page.routeWebSocket(/\/ws$/, (ws) => ws.close())
+    await page.goto(`/flows/${encodeURIComponent(graph.root_id)}`)
+    await flowNode(page, 'root').waitFor({ state: 'attached' })
+    expect(await page.locator('svg[stroke="currentColor"]').count()).toBeGreaterThan(5)
+    expect(await strokes(page)).toEqual(['2px'])
+  })
+})
+
+test.describe('Weight roles: nothing bolder than 600', () => {
+  /** Elements of the app frame (not the dev-only router devtools) that draw text. */
+  const weights = (page: Page): Promise<{ tag: string; weight: string; text: string }[]> =>
+    page.evaluate(() => {
+      const out: { tag: string; weight: string; text: string }[] = []
+      for (const el of document.querySelector('#root > div')?.querySelectorAll('*') ?? []) {
+        const own = [...el.childNodes]
+          .filter((n) => n.nodeType === Node.TEXT_NODE)
+          .map((n) => n.textContent?.trim() ?? '')
+          .join('')
+        if (own === '') continue
+        out.push({
+          tag: el.tagName.toLowerCase(),
+          weight: getComputedStyle(el).fontWeight,
+          text: own.slice(0, 40),
+        })
+      }
+      return out
+    })
+
+  async function expectRoles(page: Page, atLeast = 50): Promise<void> {
+    const found = await weights(page)
+    expect(found.length).toBeGreaterThan(atLeast)
+    expect(found.filter((f) => !['400', '500', '600'].includes(f.weight))).toEqual([])
+    // 600 is the title role: page titles, card titles and the wordmark.
+    expect(
+      found.filter(
+        (f) => f.weight === '600' && !['h1', 'h2'].includes(f.tag) && f.text !== 'stemtrace',
+      ),
+    ).toEqual([])
+  }
+
+  test('Overview', async ({ page }) => {
+    await openOverview(page, { anomalies: true })
+    await expect(page.getByRole('table', { name: 'Task health by group' })).toBeVisible()
+    await expectRoles(page)
+  })
+
+  test('Workers', async ({ page }) => {
+    await setupMockApi(page)
+    await page.goto('/workers')
+    await expect(page.getByRole('columnheader', { name: 'Hostname' })).toBeVisible()
+    await expectRoles(page, 25)
+  })
+
+  test('Task page', async ({ page }) => {
+    await openTask(page, successTask({ queue_wait_ms: 1000, runtime_ms: 2000 }))
+    await expect(page.getByRole('region', { name: 'Timing' })).toBeVisible()
+    await expectRoles(page)
+  })
+
+  test('Executions and Registry', async ({ page }) => {
+    await setupMockApi(page)
+    await page.goto('/executions')
+    await expect(page.locator('[data-column-header]').first()).toBeVisible()
+    await expectRoles(page)
+    await page.goto('/registry')
+    await expect(page.getByRole('columnheader', { name: 'Task' })).toBeVisible()
+    await expectRoles(page)
+  })
+})
+
+test.describe('The exception count in the triage panel', () => {
+  test('is a figure: sans, tabular, 500, ink', async ({ page }) => {
+    await openOverview(page)
+    await page.getByRole('button', { name: 'ValueError', exact: true }).click()
+    const count = page
+      .getByRole('complementary')
+      .locator('dt', { hasText: 'Failures' })
+      .locator('xpath=following-sibling::dd[1]//b')
+    await expect(count).toBeVisible()
+    await expect(count).not.toHaveCSS('font-family', /Mono/)
+    await expect(count).toHaveCSS('font-family', /Inter Variable/)
+    await expect(count).toHaveCSS('font-weight', '500')
+    await expect(count).toHaveCSS('font-variant-numeric', /tabular-nums/)
+    await expect(count).toHaveCSS('color', await tokenColour(page, 'ink'))
+  })
+})
+
+test.describe('Skeleton blocks', () => {
+  test('use the skeleton token', async ({ page }) => {
+    await setupMockApi(page)
+    await page.route('**/api/tasks*', () => new Promise(() => {}))
+    await page.goto('/executions')
+    const block = page.locator('[data-skeleton-block]').first()
+    await expect(block).toBeVisible()
+    await expect(block).toHaveCSS('background-color', await tokenColour(page, 'skeleton'))
+  })
+})

@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { flowNode } from './fixtures/flow'
 import { reallocationFlow, serveFlow } from './fixtures/flow-graphs'
 import { setupMockApi } from './fixtures/mock-api'
+import { createAnomaly } from './fixtures/mock-data'
 import { mockOverview, spikeScenario, spikeTasks } from './fixtures/overview'
 import { openTask, successTask, tokenColour } from './fixtures/task-page'
 
@@ -13,11 +14,14 @@ import { openTask, successTask, tokenColour } from './fixtures/task-page'
 
 test.skip(process.env.E2E_MODE === 'real', 'Mock-only test')
 
-async function openOverview(page: Page): Promise<void> {
+async function openOverview(page: Page, withAnomaly = false): Promise<void> {
   const api = await setupMockApi(page)
   api.clearTasks()
   const scenario = spikeScenario()
   api.addTasks(spikeTasks(scenario).tasks)
+  if (withAnomaly) {
+    api.setAnomalies([createAnomaly('unregistered', { name: 'billing.tasks.sync_invoices' })])
+  }
   await mockOverview(page, scenario)
   await page.goto('/')
   await expect(page.getByTestId('chart-bar')).toHaveCount(12)
@@ -132,10 +136,8 @@ test.describe('Sub-heading counts', () => {
   test('the count sits beside the heading, not in it, and the heading name stays the words', async ({
     page,
   }) => {
-    await openOverview(page)
-    await expect(page.getByRole('heading', { name: 'Failures by exception', level: 3 })).toHaveText(
-      'Failures by exception',
-    )
+    await openOverview(page, true)
+    await expect(page.getByRole('heading', { name: 'Failures', level: 3 })).toHaveText('Failures')
     await expect(page.getByTestId('failures-count')).toHaveText('3')
     await expect(page.getByTestId('failures-count')).toHaveCSS(
       'color',
