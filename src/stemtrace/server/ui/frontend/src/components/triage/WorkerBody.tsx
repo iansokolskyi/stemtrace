@@ -79,7 +79,7 @@ export function WorkerBody({ id, data }: { id: string; data: PanelData }): React
         <Section>
           <div className="flex gap-3 rounded-lg bg-[color-mix(in_srgb,var(--failure)_12%,var(--surface))] p-3.5">
             <span className="inline-flex size-7 flex-none items-center justify-center rounded-[3px] bg-failure text-on-failure">
-              <Icon name="x" size={16} className="[stroke-width:2.6]" />
+              <Icon name="x" size={16} />
             </span>
             <div>
               <h4 className="m-0 text-body font-medium">

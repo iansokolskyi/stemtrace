@@ -65,7 +65,7 @@ export function TileFace({
               NOTE_BLOCK[grade],
             )}
           >
-            <Icon name={noteIcon} size={12} className="[stroke-width:2.5]" />
+            <Icon name={noteIcon} size={12} />
           </span>
         )}
         <span title={note} className="line-clamp-3 min-w-0 [overflow-wrap:anywhere]">

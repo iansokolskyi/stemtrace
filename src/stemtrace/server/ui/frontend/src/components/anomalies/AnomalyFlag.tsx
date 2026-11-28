@@ -20,7 +20,7 @@ export function AnomalyFlag({ kind, className }: AnomalyFlagProps): ReactElement
       )}
     >
       <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-[3px] bg-anomaly text-on-anomaly">
-        <Icon name="alert" size={12} className="[stroke-width:2.5]" />
+        <Icon name="alert" size={12} />
       </span>
       {KIND_WORD[kind]}
     </span>
