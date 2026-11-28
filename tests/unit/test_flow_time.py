@@ -9,7 +9,6 @@ Celery flows of ``tests/data/celery_flows.json`` at random.
 
 import json
 import random
-import time as clock_module
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -29,15 +28,14 @@ HOUR = timedelta(hours=1)
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 NO_TIME = datetime.min.replace(tzinfo=timezone.utc)
 
+
 def ungated_store(max_nodes: int = 10_000) -> GraphStore:
-    """A store whose flow list recomputes on every change; the reference for the gated one."""
-    return GraphStore(
-        max_nodes=max_nodes, flow_cache_interval_s=0, clock=_wall_clock
-    )
+    """A store that recomputes its flow list on every change.
 
-
-def _wall_clock() -> float:
-    return clock_module.monotonic()
+    The gate lasts as long as the last compute took, so on the real clock a slow
+    host holds the list back. A frozen clock never does.
+    """
+    return GraphStore(max_nodes=max_nodes, flow_cache_interval_s=0, clock=lambda: 0.0)
 
 
 _CAPTURES: dict[str, list[dict[str, Any]]] = json.loads(
@@ -246,7 +244,7 @@ def test_equal_flow_times_sort_by_root_id_across_calls_and_pages() -> None:
 
 def test_eviction_of_a_flows_newest_node_lowers_the_flows_time() -> None:
     """F7: the long-running child (earliest start, newest end) is evicted first."""
-    store = GraphStore(max_nodes=20, flow_cache_interval_s=0)
+    store = ungated_store(20)
     store.add_event(_ev("r", 25 * HOUR))
     store.add_event(
         TaskEvent(

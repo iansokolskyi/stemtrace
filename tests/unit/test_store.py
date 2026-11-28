@@ -20,6 +20,7 @@ from stemtrace.server.store import (
 )
 from tests.conftest import InterleavingLock
 from tests.graph_invariants import assert_graph_invariants
+from tests.unit.test_flow_time import ungated_store
 
 _T0 = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
@@ -1161,7 +1162,7 @@ class TestGraphStoreSyntheticNodes:
 
     def test_newly_updated_synthetic_node_appears_first(self) -> None:
         """When a group member gets updated, the group should move to the top."""
-        store = GraphStore(flow_cache_interval_s=0)
+        store = ungated_store()
         base_time = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
         # Create a group
