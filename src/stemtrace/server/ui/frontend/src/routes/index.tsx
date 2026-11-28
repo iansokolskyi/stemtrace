@@ -141,6 +141,7 @@ function OverviewPage() {
           stale={views.failures.stale || anomaliesStale}
           windowWords={windowWords}
           anomalies={anomalies}
+          anomaliesFailed={anomaliesFailed}
         />
         <WorkerStrip hosts={hosts} view={views.workers} />
         <HealthTable

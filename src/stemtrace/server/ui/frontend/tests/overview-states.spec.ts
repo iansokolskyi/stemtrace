@@ -299,7 +299,7 @@ test.describe('Overview states', () => {
     await expect(page.getByTestId('runs-chart')).toContainText('Loading runs…')
     await expect(page.getByTestId('runs-chart')).not.toContainText('No runs in this window.')
     await expect(page.getByRole('button', { name: 'Table', exact: true })).toHaveCount(0)
-    await expect(page.getByText('Loading failures…')).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Loading failures' })).toBeVisible()
     await expect(page.getByText('Loading task health…')).toBeVisible()
     await expect(page.getByText('Loading workers…')).toBeVisible()
     await expect(page.getByRole('alert')).toHaveCount(0)

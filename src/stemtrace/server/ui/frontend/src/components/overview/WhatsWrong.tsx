@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import type { FailureGroup } from '@/api/client'
 import { Icon } from '@/components/Icon'
+import { TableSkeleton } from '@/components/TableSkeleton'
 import { TaskName } from '@/components/TaskName'
 import { exceptionId } from '@/components/triage/exceptionId'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
@@ -22,6 +23,8 @@ interface WhatsWrongProps {
   windowWords: string | undefined
   /** Undefined while loading and when the server has no anomalies endpoint. */
   anomalies: OverviewAnomalies | undefined
+  /** The anomalies request failed (an older server answers 404): it has answered, with nothing. */
+  anomaliesFailed: boolean
 }
 
 const TH = 'th-band h-9 whitespace-nowrap px-2.5 text-left first:pl-4 last:pr-4'
@@ -29,7 +32,7 @@ const TD = 'px-2.5 py-1 text-small first:pl-4 last:pr-4'
 
 /**
  * Failures grouped by exception class and the anomalies now, each row opening in the triage
- * panel. Always present: with neither it says "All clear" (only once the anomalies are known).
+ * panel. Always present: a skeleton until both are known, then "All clear" when neither exists.
  */
 export function WhatsWrong({
   groups,
@@ -37,12 +40,18 @@ export function WhatsWrong({
   stale,
   windowWords,
   anomalies,
+  anomaliesFailed,
 }: WhatsWrongProps): ReactElement {
   const panel = usePanel()
   const scope = windowWords ? ` in ${windowWords}` : ''
   const count = groups?.length ?? 0
   const failuresNone = groups !== undefined && count === 0
   const hasAnomalies = (anomalies?.total ?? 0) > 0
+  // The card's structure depends on both queries, so it shows a skeleton until each has answered
+  // or failed; the table then never moves on load.
+  const pending =
+    (groups === undefined && view.phase !== 'error') ||
+    (anomalies === undefined && !anomaliesFailed)
   const allClear = failuresNone && !stale && anomalies !== undefined && !hasAnomalies
   return (
     <section aria-labelledby="h-wrong" className="mb-4 min-w-0 rounded-lg bg-surface">
@@ -51,7 +60,9 @@ export function WhatsWrong({
           What’s wrong
         </h2>
       </div>
-      {allClear ? (
+      {pending ? (
+        <TableSkeleton label="failures" rows={3} bare />
+      ) : allClear ? (
         <p className="m-0 flex items-center gap-2 px-4 pt-2 pb-4 text-small text-muted">
           <Icon name="check" size={16} />
           All clear: no failures or anomalies{scope}.
@@ -74,8 +85,6 @@ export function WhatsWrong({
             )}
             {view.phase === 'error' ? (
               <LoadError what="the failures" view={view} />
-            ) : groups === undefined ? (
-              <p className="m-0 px-4 py-3 text-small text-muted">Loading failures…</p>
             ) : failuresNone ? (
               <p className="m-0 flex items-center gap-2 px-4 py-3 text-small text-muted">
                 <Icon name="check" size={16} />
