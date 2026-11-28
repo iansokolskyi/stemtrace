@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { sourceProblems } from './type-scale-rules.mjs'
+import { sourceProblems, stringConstants } from './type-scale-rules.mjs'
 
 const SOURCE = /\.(tsx?|css)$/
 
@@ -20,10 +20,12 @@ function walk(dir) {
 const roots = process.argv.slice(2)
 const files = (roots.length ? roots : ['src']).flatMap(walk).filter((f) => SOURCE.test(f))
 const problems = []
+const sources = files.filter((f) => !f.endsWith('routeTree.gen.ts')).map((f) => [f, readFileSync(f, 'utf8')])
+// Class constants that tags import from other files (such as `TH` in workers.ts)
+const shared = Object.assign({}, ...sources.map(([, text]) => stringConstants(text)))
 
-for (const file of files) {
-  if (file.endsWith('routeTree.gen.ts')) continue
-  for (const problem of sourceProblems(readFileSync(file, 'utf8'))) {
+for (const [file, text] of sources) {
+  for (const problem of sourceProblems(text, shared)) {
     problems.push(`${relative(process.cwd(), file)}: ${problem}`)
   }
 }

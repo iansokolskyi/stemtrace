@@ -7,7 +7,14 @@
 // case, in px, rem, em, pt, %, vw/vh, keywords or calc/clamp/min/max; and `--text-*` declarations
 // and `var(--text-*)` uses.
 // Weights: nothing at 700 or above (`font-bold`, `font-extrabold`, `font-black`, `font-[700]`,
-// `fontWeight`, `font-weight`, the `font` shorthand, `<strong>`). The roles are 400, 500 and 600.
+// `font-[number:700]`, `[font-weight:700]`, `fontWeight`, `font-weight`, a bold anywhere before
+// the size in the `font` shorthand). A weight read from a variable (`font-(--w)`,
+// `font-(weight:--w)`, `var(--w)`, a JS identifier) is unknown and fails unless the line has a
+// comment saying the range. `<b>`, `<strong>` and `<th>` render bold by default (Tailwind's
+// preflight sets `bolder` on b and strong), so each needs a weight of 600 or less on the same
+// tag: a plain `font-*` class (not behind a variant), `th-band` (500), or `fontWeight`; a
+// `className` constant is resolved from `const NAME = '...'` in the file or any scanned file.
+// The roles are 400, 500 and 600.
 // Not covered: other units in the `font` shorthand (dvh, svh, cqi, Q, lh, rlh, cap), a
 // declaration split over several lines, and computed keys such as `{ ['fontSize']: 10 }` or
 // `style.setProperty(...)`.
@@ -62,10 +69,77 @@ function shorthandSize(value) {
 
 const COLOUR_ARBITRARY = /^(color:|#|rgb|hsl|oklch|oklab|color-mix|var\(--(?!text))/
 
-/** True for the keywords `bold` and `bolder` and for numeric weights of 700 or more. */
-function isHeavyWeight(value) {
-  const v = norm(value).replace(/\s*!important$/, '')
-  return /^(bold|bolder)$/.test(v) || (/^\d+(\.\d+)?$/.test(v) && Number(v) >= 700)
+/** `heavy` for bold, bolder and 700 or more; `ok` for a lighter weight; `unknown` for the rest. */
+function weightVerdict(value) {
+  const v = norm(value)
+    .replace(/\s*!important$/, '')
+    .replace(/\]$/, '')
+    .replace(/^(number|weight):/, '')
+  if (/^(bold|bolder)$/.test(v)) return 'heavy'
+  if (/^\d+(\.\d+)?$/.test(v)) return Number(v) >= 700 ? 'heavy' : 'ok'
+  if (/^(normal|lighter|inherit|initial|unset|revert|revert-layer)$/.test(v)) return 'ok'
+  return 'unknown'
+}
+
+const HAS_COMMENT = /\/\*|\/\/|\{\/\*/
+
+/** Weight tokens before the size of a `font` shorthand value (style, variant, weight, stretch). */
+function shorthandWeights(value) {
+  const out = []
+  for (const token of value.split(/\s+/)) {
+    const first = token.split('/')[0]
+    if (SIZE_TOKEN.exec(first)?.[2] || KEYWORDS.test(first) || SYSTEM_FONTS.test(first)) break
+    if (/^var\(--text-/.test(first)) break
+    out.push(first)
+  }
+  return out.filter((t) => weightVerdict(t) !== 'unknown' || /^var\(/.test(t))
+}
+
+const CLASS_WEIGHT_OK =
+  /(?<![\w:-])font-(?:thin|extralight|light|normal|medium|semibold)(?![\w-])|(?<![\w:-])th-band(?![\w-])/
+const CLASS_WEIGHT_ARBITRARY = /(?<![\w:-])font-\[(?:number:|weight:)?(\d+(?:\.\d+)?)\]/g
+const PROP_WEIGHT = /(?:fontWeight|font-weight)['"]?\s*[=:]\s*\{?\s*['"]?([\w.-]+)/
+
+/** The text of the JSX or HTML tag that starts at `start` (a `<`), through its closing `>`. */
+function tagAt(text, start) {
+  let depth = 0
+  let quote = ''
+  for (let i = start; i < text.length; i++) {
+    const c = text[i]
+    if (quote) {
+      if (c === quote && text[i - 1] !== '\\') quote = ''
+    } else if (c === "'" || c === '"' || c === '`') quote = c
+    else if (c === '{') depth++
+    else if (c === '}') depth--
+    else if (c === '>' && depth <= 0) return text.slice(start, i + 1)
+  }
+  return text.slice(start)
+}
+
+/** `const NAME = '...'` strings of a source text, for resolving `className={NAME}`. */
+export function stringConstants(text) {
+  const out = {}
+  for (const m of text.matchAll(
+    /(?:^|\n)\s*(?:export\s+)?const\s+([A-Za-z_]\w*)\s*=\s*(['"`])((?:(?!\2).)*)\2/g,
+  )) {
+    out[m[1]] = m[3]
+  }
+  return out
+}
+
+/** True when a tag's own classes or props set a weight of 600 or less. */
+function tagHasLightWeight(tag, constants) {
+  let resolved = tag
+  for (const id of new Set(tag.match(/\b[A-Za-z_]\w*\b/g) ?? [])) {
+    if (constants[id]) resolved += ` ${constants[id]}`
+  }
+  if (CLASS_WEIGHT_OK.test(resolved)) return true
+  for (const m of resolved.matchAll(CLASS_WEIGHT_ARBITRARY)) {
+    if (Number(m[1]) <= 600) return true
+  }
+  const prop = PROP_WEIGHT.exec(resolved)
+  if (!prop || weightVerdict(prop[1]) !== 'ok') return false
+  return !/^\d/.test(prop[1]) || Number(prop[1]) <= 600
 }
 
 /** One line of source: the offending snippets, each with what is wrong. */
@@ -102,27 +176,35 @@ export function lineProblems(line) {
     }
   }
 
-  // Weights: Tailwind classes (with variants too), `<strong>`, and JS, CSS and SVG properties
+  // Weights: Tailwind classes (with variants too), and JS, CSS and SVG properties
+  const comment = HAS_COMMENT.test(line)
   for (const m of line.matchAll(/(?<![\w-])font-(?:bold|extrabold|black)(?![\w-])/g)) {
     found.push([m[0], 'a font weight of 700 or more'])
   }
-  for (const m of line.matchAll(/(?<![\w-])font-\[([^\]]*)\]/g)) {
-    if (isHeavyWeight(m[1])) found.push([m[0], 'a font weight of 700 or more'])
+  for (const m of line.matchAll(/(?<![\w-])font-\[((?:number:|weight:)?[^\]]*)\]/g)) {
+    if (weightVerdict(m[1]) === 'heavy') found.push([m[0], 'a font weight of 700 or more'])
   }
-  for (const m of line.matchAll(/(?<![\w-])font-\(--[\w-]+\)/g)) {
-    found.push([m[0], 'a font weight from a variable'])
+  for (const m of line.matchAll(/(?<![\w-])font-\((?:weight:)?--[\w-]+\)/g)) {
+    if (!comment) found.push([m[0], 'a font weight from a variable'])
   }
-  for (const m of line.matchAll(/<strong\b/g)) {
-    found.push([m[0], 'a <strong> tag (bold by default)'])
+  for (const m of line.matchAll(/\[font-weight:([^\]]*)\]/g)) {
+    const verdict = weightVerdict(m[1])
+    if (verdict === 'heavy' || (verdict === 'unknown' && !comment)) {
+      found.push([m[0], 'a font weight of 700 or more, or from a variable'])
+    }
   }
   for (const m of line.matchAll(
-    /(?<![\w-])['"]?(?:fontWeight|font-weight)['"]?\s*[=:]\s*\{?\s*([^;,}>\n]*)/gi,
+    /(?<![\w-[])['"]?(?:fontWeight|font-weight)['"]?\s*[=:]\s*\{?\s*([^;,}>\]\n]*)/gi,
   )) {
-    if (isHeavyWeight(m[1])) found.push([m[0].trim(), 'a font weight of 700 or more'])
+    const verdict = weightVerdict(m[1])
+    if (verdict === 'heavy' || (verdict === 'unknown' && !comment)) {
+      found.push([m[0].trim(), 'a font weight of 700 or more, or from a variable'])
+    }
   }
-  // The font shorthand: a weight in the first position
+  // The font shorthand: a bold anywhere before the size
   for (const m of line.matchAll(/(?<![\w-])['"]?font['"]?\s*[:=]\s*([^;}\n]+)/gi)) {
-    if (isHeavyWeight(norm(m[1]).split(/\s+/)[0])) {
+    const weights = shorthandWeights(norm(m[1]))
+    if (weights.some((t) => weightVerdict(t) === 'heavy' || (/^var\(/.test(t) && !comment))) {
       found.push([m[0].trim(), 'a font shorthand weight of 700 or more'])
     }
   }
@@ -145,10 +227,22 @@ export function lineProblems(line) {
 }
 
 /** Problems in a source text as `line N: what: snippet` strings. */
-export function sourceProblems(text) {
-  return text
+export function sourceProblems(text, shared = {}) {
+  const constants = { ...shared, ...stringConstants(text) }
+  const problems = text
     .split('\n')
     .flatMap((line, index) =>
-      lineProblems(line).map(([snippet, what]) => `line ${index + 1}: ${what}: ${snippet}`),
+      lineProblems(line).map(([snippet, what]) => [index + 1, `${what}: ${snippet}`]),
     )
+  // Tags that are bold unless a weight sits on the same tag (it may span lines)
+  for (const m of text.matchAll(/<(b|strong|th)(?=[\s/>])/g)) {
+    const tag = tagAt(text, m.index)
+    if (!tagHasLightWeight(tag, constants)) {
+      const line = text.slice(0, m.index).split('\n').length
+      problems.push([line, `<${m[1]}> without a weight of 600 or less (bold by default): ${tag.split('\n')[0].trim()}`])
+    }
+  }
+  return problems
+    .sort((a, b) => a[0] - b[0])
+    .map(([line, what]) => `line ${line}: ${what}`)
 }
