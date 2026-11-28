@@ -6,6 +6,7 @@ import { TaskName } from '@/components/TaskName'
 import { ALL_ANOMALIES_ID, anomalyEntryId } from '@/components/triage/anomalyId'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
 import type { OverviewAnomalies } from './anomalyData'
+import { SubHeading } from './SubHeading'
 
 /** Items listed before "Show all". */
 const SHOWN = 5
@@ -18,15 +19,11 @@ export function AnomalyList({ anomalies }: { anomalies: OverviewAnomalies }): Re
   const panel = usePanel()
   const rows: Anomaly[] = [...(anomalies.fleet ? [anomalies.fleet] : []), ...anomalies.items]
   return (
-    <div className="min-w-0" data-testid="overview-anomalies">
-      <div className="flex items-baseline gap-2 px-4 pt-2 pb-1.5">
-        <h3 className="m-0 text-body font-medium text-ink">Anomalies</h3>
-        {anomalies.total > 0 && (
-          <span data-testid="anomalies-count" className="text-small text-muted">
-            {anomalies.total}
-          </span>
-        )}
-      </div>
+    <div
+      className="min-w-0 border-t border-rule min-[1560px]:border-t-0 min-[1560px]:border-l"
+      data-testid="overview-anomalies"
+    >
+      <SubHeading title="Anomalies" count={anomalies.total} testId="anomalies-count" />
       <ul className="m-0 list-none p-0">
         {rows.slice(0, SHOWN).map((anomaly) => (
           <li

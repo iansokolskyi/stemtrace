@@ -376,14 +376,12 @@ test.describe('Overview states', () => {
     await open(page, emptySummaryEndpoints, { clock: true })
     const wrong = page.getByRole('region', { name: 'What’s wrong' })
     await expect(wrong).toContainText('All clear: no failures or anomalies in the last 6h.')
-    await expect(wrong).toContainText('0 failing exceptions in the last 6h.')
 
     await failSummaryEndpoints(page, { endpoints: [FAILURES_ENDPOINT] })
     await pollAndRetry(page)
 
     await expect(staleLine(page)).toBeVisible(AFTER_RETRIES)
     await expect(wrong).not.toContainText('All clear')
-    await expect(wrong).not.toContainText('0 failing exceptions')
   })
 
   test('"All clear" goes away while the anomalies keep failing, and the page says why', async ({
@@ -398,6 +396,5 @@ test.describe('Overview states', () => {
 
     await expect(staleLine(page)).toBeVisible(AFTER_RETRIES)
     await expect(wrong).not.toContainText('All clear')
-    await expect(wrong).not.toContainText('0 failing exceptions')
   })
 })

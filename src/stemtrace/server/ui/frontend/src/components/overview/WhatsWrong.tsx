@@ -10,6 +10,7 @@ import { formatAgo, formatCount } from '@/utils/format'
 import { AnomalyList } from './AnomalyList'
 import type { OverviewAnomalies } from './anomalyData'
 import { LoadError } from './LoadError'
+import { SubHeading } from './SubHeading'
 
 interface WhatsWrongProps {
   groups: FailureGroup[] | undefined
@@ -45,19 +46,10 @@ export function WhatsWrong({
   const allClear = failuresNone && !stale && anomalies !== undefined && !hasAnomalies
   return (
     <section aria-labelledby="h-wrong" className="mb-4 min-w-0 rounded-lg bg-surface">
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-4 pt-3.5 pb-2">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-4 pt-4 pb-3.5">
         <h2 id="h-wrong" className="text-title font-semibold">
           What’s wrong
         </h2>
-        <span className="min-h-4 text-small text-muted">
-          {groups &&
-            !stale &&
-            `${count} failing exception${count === 1 ? '' : 's'}${scope}.${
-              anomalies
-                ? ` ${anomalies.total} anomal${anomalies.total === 1 ? 'y' : 'ies'} now.`
-                : ''
-            }`}
-        </span>
       </div>
       {allClear ? (
         <p className="m-0 flex items-center gap-2 px-4 pt-2 pb-4 text-small text-muted">
@@ -68,20 +60,18 @@ export function WhatsWrong({
         <div
           className={
             hasAnomalies
-              ? 'pb-1.5 min-[1560px]:grid min-[1560px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] min-[1560px]:gap-x-6'
-              : 'pb-1.5'
+              ? 'border-t border-rule min-[1560px]:grid min-[1560px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
+              : ''
           }
         >
           <div className="min-w-0">
-            <div className="flex items-baseline gap-2 px-4 pt-2 pb-1.5">
-              <h3 className="m-0 text-body font-medium text-ink">Failures by exception</h3>
-              {/* A sibling of the heading, so its accessible name stays the words; hidden at 0. */}
-              {groups !== undefined && !stale && count > 0 && (
-                <span data-testid="failures-count" className="text-small text-muted">
-                  {count}
-                </span>
-              )}
-            </div>
+            {hasAnomalies && (
+              <SubHeading
+                title="Failures"
+                count={groups !== undefined && !stale ? count : undefined}
+                testId="failures-count"
+              />
+            )}
             {view.phase === 'error' ? (
               <LoadError what="the failures" view={view} />
             ) : groups === undefined ? (
@@ -104,9 +94,6 @@ export function WhatsWrong({
                       </th>
                       <th scope="col" className={`${TH} text-right`}>
                         Count
-                      </th>
-                      <th scope="col" className={TH}>
-                        First seen
                       </th>
                       <th scope="col" className={TH}>
                         Last seen
@@ -153,9 +140,6 @@ export function WhatsWrong({
                           </td>
                           <td className={`${TD} text-right font-medium tabular-nums`}>
                             {formatCount(group.count)}
-                          </td>
-                          <td className={`${TD} whitespace-nowrap text-muted`}>
-                            {formatAgo(group.first_seen)}
                           </td>
                           <td className={`${TD} whitespace-nowrap text-muted`}>
                             {formatAgo(group.last_seen)}
