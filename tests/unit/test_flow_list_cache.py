@@ -8,6 +8,7 @@ brute-force oracle of ``test_flow_time`` whenever the cache is fresh.
 
 import random
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -36,6 +37,7 @@ from tests.unit.test_flow_time import (
     _oracle,
     _recorded,
     _roots,
+    ungated_store,
 )
 
 
@@ -353,7 +355,7 @@ def test_cached_list_equals_the_oracle_whenever_the_cache_is_fresh(chunk: int) -
         distinct = len({e.task_id for e in events})
         capacity = max(10, int(distinct * rng.choice([0.5, 0.8, 5])))
         store = _store(clock, max_nodes=capacity)
-        twin = GraphStore(max_nodes=capacity, flow_cache_interval_s=0)
+        twin = ungated_store(capacity)
         stamps = sorted(e.timestamp for e in events)
         position = 0
         while position < len(events):
@@ -573,7 +575,7 @@ def test_folding_a_cached_root_with_no_timed_node_adds_no_time() -> None:
 def test_an_unseen_roots_time_follows_the_parent_chain_not_the_child_lists() -> None:
     """A node a root lists as a child but whose parent is another root counts for the latter."""
     clock = FakeClock()
-    plain = GraphStore(flow_cache_interval_s=0)
+    plain = ungated_store()
     store = _store(clock)
     store.add_event(_ev("anchor", 40 * HOUR))
     plain.add_event(_ev("anchor", 40 * HOUR))
@@ -671,3 +673,28 @@ def test_the_task_name_filter_reads_live_nodes_inside_the_gap() -> None:
     page = store.get_root_nodes_with_children(task_names={"t.two"})
     assert [r.task_id for r in page.roots] == ["a"]
     assert store.computes == 1
+
+
+def test_the_reference_store_lists_every_change_whatever_the_host_speed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A compute that took long must not hold the reference's list back.
+
+    The gate lasts as long as the last compute took (see ``_cached_flow_times_locked``),
+    so a reference on the real clock served an old list after a change on a slow
+    host. This host's first compute takes 10 s and its next readings are 1 s apart.
+    """
+    readings = iter([0.0, 10.0])
+    last = [10.0]
+
+    def slow_host() -> float:
+        last[0] = next(readings, last[0] + 1.0)
+        return last[0]
+
+    monkeypatch.setattr(time, "monotonic", slow_host)
+    store = ungated_store()
+    store.add_event(_ev("a", 3 * HOUR))
+    store.add_event(_ev("b", 2 * HOUR))
+    assert _roots(store) == ["b", "a"]
+    store.add_event(_ev("a-kid", timedelta(minutes=1), parent_id="a"))
+    assert _roots(store) == ["a", "b"]

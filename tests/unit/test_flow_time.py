@@ -9,6 +9,7 @@ Celery flows of ``tests/data/celery_flows.json`` at random.
 
 import json
 import random
+import time as clock_module
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,17 @@ NOW = datetime(2026, 10, 18, 12, 0, tzinfo=timezone.utc)
 HOUR = timedelta(hours=1)
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 NO_TIME = datetime.min.replace(tzinfo=timezone.utc)
+
+def ungated_store(max_nodes: int = 10_000) -> GraphStore:
+    """A store whose flow list recomputes on every change; the reference for the gated one."""
+    return GraphStore(
+        max_nodes=max_nodes, flow_cache_interval_s=0, clock=_wall_clock
+    )
+
+
+def _wall_clock() -> float:
+    return clock_module.monotonic()
+
 
 _CAPTURES: dict[str, list[dict[str, Any]]] = json.loads(
     (Path(__file__).parents[1] / "data" / "celery_flows.json").read_text()
