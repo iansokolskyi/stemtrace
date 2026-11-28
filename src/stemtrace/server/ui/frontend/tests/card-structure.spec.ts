@@ -19,11 +19,29 @@ type Api = Awaited<ReturnType<typeof setupMockApi>>
 
 async function openOverview(
   page: Page,
-  { anomalies = false, width = 1280 }: { anomalies?: boolean; width?: number } = {},
+  {
+    anomalies = false,
+    width = 1280,
+    hosts,
+    anomalyDelay,
+  }: { anomalies?: boolean; width?: number; hosts?: number; anomalyDelay?: number } = {},
 ): Promise<Api> {
   await page.setViewportSize({ width, height: 900 })
   const api = await setupMockApi(page)
   api.clearTasks()
+  if (hosts !== undefined) {
+    api.setWorkers(
+      Array.from({ length: hosts }, (_, i) => ({
+        hostname: `host-${i + 1}`,
+        pid: 1000 + i,
+        registered_tasks: ['tests.flow.step_1'],
+        status: i % 3 === 2 ? ('offline' as const) : ('online' as const),
+        registered_at: new Date(Date.now() - 3_600_000).toISOString(),
+        last_seen: new Date(Date.now() - 60_000).toISOString(),
+      })),
+    )
+  }
+  if (anomalyDelay !== undefined) api.setAnomalyDelay(anomalyDelay)
   const scenario = spikeScenario()
   const { tasks, failedId } = spikeTasks(scenario)
   api.addTasks(tasks)
@@ -95,6 +113,46 @@ test.describe('H1: a card with one list has no sub-heading', () => {
   })
 })
 
+test.describe('H1: the structure is chosen once, on load', () => {
+  async function openWithSlowAnomalies(page: Page): Promise<void> {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const api = await setupMockApi(page)
+    api.clearTasks()
+    const scenario = spikeScenario()
+    const { tasks, failedId } = spikeTasks(scenario)
+    api.addTasks(tasks)
+    api.setAnomalies([
+      createAnomaly('stuck', { task_id: failedId, name: 'tests.flow.step_2', elapsed_ms: 60_000 }),
+    ])
+    api.setAnomalyDelay(1500)
+    await mockOverview(page, scenario)
+    await page.goto('/')
+  }
+
+  test('the card holds a skeleton until the failures and the anomalies have both answered', async ({
+    page,
+  }) => {
+    await openWithSlowAnomalies(page)
+    await expect(wrong(page).getByRole('status', { name: 'Loading failures' })).toBeVisible()
+    await expect(wrong(page).getByRole('table')).toHaveCount(0)
+    await expect(wrong(page).getByRole('table')).toBeVisible({ timeout: 10_000 })
+    await expect(wrong(page).getByRole('status')).toHaveCount(0)
+  })
+
+  test('anomalies arriving after the failures do not move the failures table', async ({ page }) => {
+    await openWithSlowAnomalies(page)
+    const table = wrong(page).getByRole('table', { name: 'Failures by exception' })
+    const offset = async (): Promise<number> => {
+      const [t, card] = await Promise.all([table.boundingBox(), wrong(page).boundingBox()])
+      return (t?.y ?? Number.NaN) - (card?.y ?? Number.NaN)
+    }
+    await expect(table).toBeVisible({ timeout: 10_000 })
+    const first = await offset()
+    await expect(page.getByTestId('anomalies-count')).toHaveText('1')
+    expect(await offset()).toBe(first)
+  })
+})
+
 test.describe('H5: the Overview failures table', () => {
   test('has Exception, Task, Count and Last seen, with no First seen', async ({ page }) => {
     await openOverview(page)
@@ -108,7 +166,7 @@ test.describe('H5: the Overview failures table', () => {
 })
 
 test.describe('D1: no box in a box', () => {
-  test('worker cells are flat: no fill of their own, no corners, a rule above', async ({
+  test('worker cells are flat: no fill of their own, no corners, no border of their own', async ({
     page,
   }) => {
     await openOverview(page)
@@ -116,12 +174,59 @@ test.describe('D1: no box in a box', () => {
     expect(await cells.count()).toBeGreaterThan(0)
     for (const cell of await cells.all()) {
       await expect(cell).toHaveCSS('border-radius', '0px')
-      await expect(cell).toHaveCSS('border-top-width', '1px')
-      await expect(cell).toHaveCSS('border-top-color', await tokenColour(page, 'rule'))
+      // The rules belong to the rows (see the sweep below), not to the cells
+      await expect(cell).toHaveCSS('border-top-width', '0px')
       const fill = await cell.evaluate((el) => getComputedStyle(el).backgroundColor)
       expect(fill).not.toBe(await tokenColour(page, 'raised'))
     }
   })
+
+  for (const width of [400, 900, 1280, 1600]) {
+    for (const hosts of [1, 2, 3, 4, 5, 6, 7]) {
+      test(`worker rules span the card at ${width}px with ${hosts} workers`, async ({ page }) => {
+        await openOverview(page, { width, hosts })
+        const strip = page.getByTestId('worker-strip')
+        await expect(strip.getByRole('button')).toHaveCount(hosts)
+        const rules = await strip.evaluate((grid) => {
+          const g = grid.getBoundingClientRect()
+          const out: { row: number; left: number; right: number }[] = []
+          for (const cell of grid.children) {
+            const c = cell.getBoundingClientRect()
+            const own = Number.parseFloat(getComputedStyle(cell).borderTopWidth) > 0
+            if (own) out.push({ row: c.top, left: c.left, right: c.right })
+            const pseudo = getComputedStyle(cell, '::before')
+            if (pseudo.content !== 'none' && Number.parseFloat(pseudo.height) > 0) {
+              const w = Number.parseFloat(pseudo.width)
+              out.push({ row: c.top, left: c.left, right: c.left + w })
+            }
+          }
+          return {
+            rules: out,
+            left: g.left,
+            right: g.right,
+            rows: [
+              ...new Set([...grid.children].map((c) => Math.round(c.getBoundingClientRect().top))),
+            ],
+          }
+        })
+        // Every row boundary has rule segments that together run edge to edge, none past the card
+        for (const row of rules.rows) {
+          const segs = rules.rules
+            .filter((r) => Math.round(r.row) === row)
+            .sort((a, b) => a.left - b.left)
+          expect(segs.length, `rule at row ${row}`).toBeGreaterThan(0)
+          expect(Math.min(...segs.map((s) => s.left))).toBeCloseTo(rules.left, 0)
+          expect(Math.max(...segs.map((s) => s.right))).toBeCloseTo(rules.right, 0)
+          for (let i = 1; i < segs.length; i++) {
+            expect(segs[i].left).toBeLessThanOrEqual(segs[i - 1].right + 0.5)
+          }
+        }
+        expect(rules.rows).toHaveLength(
+          Math.ceil(hosts / (width >= 1280 ? 5 : width >= 900 ? 3 : 2)),
+        )
+      })
+    }
+  }
 
   test('the two lists of a wide card are split by a rule, not boxed', async ({ page }) => {
     await openOverview(page, { anomalies: true, width: 1600 })

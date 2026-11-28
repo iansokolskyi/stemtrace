@@ -46,7 +46,7 @@ export function WorkerStrip({
       ) : (
         <div
           data-testid="worker-strip"
-          className="grid grid-cols-2 overflow-hidden rounded-b-lg min-[900px]:grid-cols-3 min-[1280px]:grid-cols-5"
+          className="worker-strip grid grid-cols-2 overflow-hidden rounded-b-lg min-[900px]:grid-cols-3 min-[1280px]:grid-cols-5"
         >
           {(hosts ?? []).map(({ hostname, processes, leading }) => {
             const offline = leading.status === 'offline'
@@ -57,7 +57,7 @@ export function WorkerStrip({
                 type="button"
                 {...openerProps(panel, { kind: 'worker', id: hostname })}
                 className={clsx(
-                  'flex min-w-0 flex-col items-start gap-1 border-t border-rule px-4 py-3 text-left hover:bg-hover data-[on]:outline-2 data-[on]:-outline-offset-2 data-[on]:outline-ink',
+                  'worker-cell relative flex min-w-0 flex-col items-start gap-1 px-4 py-3 text-left hover:bg-hover data-[on]:outline-2 data-[on]:-outline-offset-2 data-[on]:outline-ink',
                   offline && 'bg-[color-mix(in_srgb,var(--failure)_8%,var(--surface))]',
                 )}
               >
