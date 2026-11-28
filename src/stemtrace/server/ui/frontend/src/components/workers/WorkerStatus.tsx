@@ -8,7 +8,7 @@ interface WorkerStatusProps {
 
 /**
  * A worker's status as icon plus word, never colour alone. Online is quiet; offline is the one
- * loud thing on the page (filled failure block, bold ink).
+ * loud thing on the page (filled failure block, medium-weight ink).
  */
 export function WorkerStatus({ status }: WorkerStatusProps): ReactElement {
   const offline = status === 'offline'

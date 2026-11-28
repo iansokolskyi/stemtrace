@@ -112,7 +112,7 @@ export function Breadcrumbs(): ReactElement {
   )
 }
 
-/** The current page's crumb: mono, bold, cut with an ellipsis; `title` is the whole text. */
+/** The current page's crumb: mono, medium weight, cut with an ellipsis; `title` is the whole text. */
 function Last({ title, children }: { title: string; children: ReactNode }): ReactElement {
   return (
     <span
