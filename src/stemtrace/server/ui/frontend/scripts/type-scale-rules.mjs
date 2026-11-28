@@ -6,6 +6,8 @@
 // (quoted or not); `font` and `font-size` values in CSS, style objects and canvas strings, in any
 // case, in px, rem, em, pt, %, vw/vh, keywords or calc/clamp/min/max; and `--text-*` declarations
 // and `var(--text-*)` uses.
+// Weights: nothing at 700 or above (`font-bold`, `font-extrabold`, `font-black`, `font-[700]`,
+// `fontWeight`, `font-weight`, the `font` shorthand, `<strong>`). The roles are 400, 500 and 600.
 // Not covered: other units in the `font` shorthand (dvh, svh, cqi, Q, lh, rlh, cap), a
 // declaration split over several lines, and computed keys such as `{ ['fontSize']: 10 }` or
 // `style.setProperty(...)`.
@@ -60,6 +62,12 @@ function shorthandSize(value) {
 
 const COLOUR_ARBITRARY = /^(color:|#|rgb|hsl|oklch|oklab|color-mix|var\(--(?!text))/
 
+/** True for the keywords `bold` and `bolder` and for numeric weights of 700 or more. */
+function isHeavyWeight(value) {
+  const v = norm(value).replace(/\s*!important$/, '')
+  return /^(bold|bolder)$/.test(v) || (/^\d+(\.\d+)?$/.test(v) && Number(v) >= 700)
+}
+
 /** One line of source: the offending snippets, each with what is wrong. */
 export function lineProblems(line) {
   const found = []
@@ -91,6 +99,31 @@ export function lineProblems(line) {
     const size = shorthandSize(norm(m[1]))
     if (size !== null && !isAllowedFontSize(size)) {
       found.push([m[0].trim(), 'a font shorthand size off the scale'])
+    }
+  }
+
+  // Weights: Tailwind classes (with variants too), `<strong>`, and JS, CSS and SVG properties
+  for (const m of line.matchAll(/(?<![\w-])font-(?:bold|extrabold|black)(?![\w-])/g)) {
+    found.push([m[0], 'a font weight of 700 or more'])
+  }
+  for (const m of line.matchAll(/(?<![\w-])font-\[([^\]]*)\]/g)) {
+    if (isHeavyWeight(m[1])) found.push([m[0], 'a font weight of 700 or more'])
+  }
+  for (const m of line.matchAll(/(?<![\w-])font-\(--[\w-]+\)/g)) {
+    found.push([m[0], 'a font weight from a variable'])
+  }
+  for (const m of line.matchAll(/<strong\b/g)) {
+    found.push([m[0], 'a <strong> tag (bold by default)'])
+  }
+  for (const m of line.matchAll(
+    /(?<![\w-])['"]?(?:fontWeight|font-weight)['"]?\s*[=:]\s*\{?\s*([^;,}>\n]*)/gi,
+  )) {
+    if (isHeavyWeight(m[1])) found.push([m[0].trim(), 'a font weight of 700 or more'])
+  }
+  // The font shorthand: a weight in the first position
+  for (const m of line.matchAll(/(?<![\w-])['"]?font['"]?\s*[:=]\s*([^;}\n]+)/gi)) {
+    if (isHeavyWeight(norm(m[1]).split(/\s+/)[0])) {
+      found.push([m[0].trim(), 'a font shorthand weight of 700 or more'])
     }
   }
 

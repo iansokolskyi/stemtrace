@@ -1,5 +1,5 @@
 // Fails when a font size sits outside the six-step type scale in src/index.css
-// (meta 11, small 12, body 13, title 15, page 22, figure 26 px). The rules live in
+// (meta 11, small 12, body 13, title 15, page 22, figure 26 px) or a font weight is 700 or more. The rules live in
 // type-scale-rules.mjs and are tested against tests/fixtures/type-scale-mutants.json.
 //
 // Usage: node scripts/check-type-scale.mjs [dir ...]   (default: src)
@@ -31,7 +31,7 @@ for (const file of files) {
 if (problems.length > 0) {
   console.error(problems.join('\n'))
   console.error(
-    `\n${problems.length} font size(s) outside the type scale. Use text-meta, text-small, text-body, text-title, text-page or text-figure.`,
+    `\n${problems.length} font size or weight problem(s). Sizes: text-meta, text-small, text-body, text-title, text-page, text-figure. Weights: font-normal, font-medium, font-semibold.`,
   )
   process.exit(1)
 }
