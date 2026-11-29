@@ -510,7 +510,7 @@ test.describe('Registry page', () => {
       await expect.poll(names).toEqual(['app.jobs.add'])
       await search.fill('comms')
       await expect.poll(names).toEqual(['app.mail.send'])
-      await search.fill('not registered')
+      await search.fill('unregistered')
       await expect.poll(names).toEqual(['app.jobs.old_sync'])
       await search.fill('never run')
       await expect.poll(names).toEqual(['app.jobs.report'])
