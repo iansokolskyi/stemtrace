@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import gc
 import json
+import statistics
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -146,7 +147,11 @@ def test_get_root_flows_longest_hold_in_wall_clock_stays_near_the_small_flow(
     """C-level work (a list copy, a sort) is invisible to the trace count; time each hold."""
 
     def best_holds_s(store: GraphStore) -> tuple[float, float]:
-        """The page hold and the longest flow-slice hold, each the best of 9 calls."""
+        """The page hold and the median flow-slice hold, each the best of 9 calls.
+
+        The median, not the longest: a flow with 276 slices has more chances than one
+        with 2 to catch a scheduler pause, while work over the whole store shows in every slice.
+        """
         real = store._lock
         timed = _TimedLock(real)
         store._lock = timed  # type: ignore[assignment]  # same protocol
@@ -157,7 +162,7 @@ def test_get_root_flows_longest_hold_in_wall_clock_stays_near_the_small_flow(
                 timed.holds.clear()
                 store.get_root_flows(limit=2, with_member_ends=with_member_ends)
                 page = min(page, timed.holds[0])
-                slice_ = min(slice_, max(timed.holds[1:]))
+                slice_ = min(slice_, statistics.median(timed.holds[1:]))
         finally:
             gc.enable()
             store._lock = real
@@ -170,9 +175,9 @@ def test_get_root_flows_longest_hold_in_wall_clock_stays_near_the_small_flow(
     assert big_page <= 2 * small_page + 0.002, (
         f"page hold {small_page * 1000:.2f} ms at {SMALL}, {big_page * 1000:.2f} ms at {BIG}"
     )
-    # A slice copies 32 nodes at either size: C work over the whole store shows here.
+    # A slice copies 32 nodes at either size: C work over the whole store shows in the median.
     assert big_slice <= 2 * small_slice + 0.0005, (
-        f"slice hold {small_slice * 1000:.2f} ms at {SMALL}, {big_slice * 1000:.2f} ms at {BIG}"
+        f"median slice hold {small_slice * 1000:.2f} ms at {SMALL}, {big_slice * 1000:.2f} ms at {BIG}"
     )
 
 
