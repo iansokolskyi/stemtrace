@@ -144,28 +144,34 @@ def test_get_root_flows_longest_hold_in_wall_clock_stays_near_the_small_flow(
 ) -> None:
     """C-level work (a list copy, a sort) is invisible to the trace count; time each hold."""
 
-    def longest_hold_s(store: GraphStore) -> float:
+    def best_holds_s(store: GraphStore) -> tuple[float, float]:
+        """The page hold and the longest flow-slice hold, each the best of 9 calls."""
         real = store._lock
         timed = _TimedLock(real)
         store._lock = timed  # type: ignore[assignment]  # same protocol
-        best = float("inf")
+        page, slice_ = float("inf"), float("inf")
         gc.disable()  # a collection inside a hold would time the whole heap
         try:
             for _ in range(9):
                 timed.holds.clear()
                 store.get_root_flows(limit=2, with_member_ends=with_member_ends)
-                best = min(best, max(timed.holds))
+                page = min(page, timed.holds[0])
+                slice_ = min(slice_, max(timed.holds[1:]))
         finally:
             gc.enable()
             store._lock = real
-        return best
+        return page, slice_
 
-    small, big = _group_store(SMALL), _group_store(BIG)
-    small_hold, big_hold = longest_hold_s(small), longest_hold_s(big)
+    small_page, small_slice = best_holds_s(_group_store(SMALL))
+    big_page, big_slice = best_holds_s(_group_store(BIG))
 
-    # The big flow's root copies 8,800 child IDs (0.3 to 0.9 ms measured over 6 runs).
-    assert big_hold <= 2 * small_hold + 0.002, (
-        f"{small_hold * 1000:.2f} ms at {SMALL} members, {big_hold * 1000:.2f} ms at {BIG}"
+    # The page hold copies the root, whose 8,800 child IDs cost 0.3 to 0.9 ms (8 runs).
+    assert big_page <= 2 * small_page + 0.002, (
+        f"page hold {small_page * 1000:.2f} ms at {SMALL}, {big_page * 1000:.2f} ms at {BIG}"
+    )
+    # A slice copies 32 nodes at either size: C work over the whole store shows here.
+    assert big_slice <= 2 * small_slice + 0.0005, (
+        f"slice hold {small_slice * 1000:.2f} ms at {SMALL}, {big_slice * 1000:.2f} ms at {BIG}"
     )
 
 
