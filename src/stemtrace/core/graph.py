@@ -2640,21 +2640,26 @@ class FlowView(NamedTuple):
     events: tuple[TaskEvent, ...]
 
 
+_new_view = tuple.__new__  # skips the NamedTuple's Python-level ``__new__``
+
 # What ``flow_summary``, ``member_row_ends`` and ``chord_not_run_reasons`` read of a node.
 FlowNode = TaskNode | FlowView
 
 
 def flow_view(node: TaskNode, *, with_events: bool = False) -> FlowView:
     """Copy what a flow summary reads of ``node``; ``events`` stay empty unless asked."""
-    return FlowView(
-        node.task_id,
-        node.name,
-        node.state,
-        node.node_type,
-        node.group_id,
-        node.chord_id,
-        tuple(node.children),
-        tuple(node.events) if with_events else (),
+    return _new_view(
+        FlowView,
+        (
+            node.task_id,
+            node.name,
+            node.state,
+            node.node_type,
+            node.group_id,
+            node.chord_id,
+            tuple(node.children),
+            tuple(node.events) if with_events else (),
+        ),
     )
 
 

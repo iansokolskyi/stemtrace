@@ -1572,29 +1572,35 @@ class GraphStore:
         todo = deque(dict.fromkeys(root.children))
         queued = {root.task_id, *todo}
         while todo:
-            copies: list[FlowNode] = []
+            deferred: list[Sequence[str]] = []
             with self._lock:
-                nodes = self._graph.nodes
-                while todo and len(copies) < FLOW_SLICE:
-                    node = nodes.get(todo.popleft())
+                get = self._graph.nodes.get
+                copied = 0
+                while todo and copied < FLOW_SLICE:
+                    node = get(todo.popleft())
                     if node is None:
                         continue
-                    wide = node.task_id in full
-                    header = (
+                    copied += 1
+                    node_id = node.task_id
+                    children = node.children
+                    if node_id in full:
+                        with_events.add(node_id)
+                        graph[node_id] = _snapshot(node)
+                    elif node.state in CHORD_HEADER_STATES and (
                         node.node_type == NodeType.TASK
-                        and node.state in CHORD_HEADER_STATES
-                    )
-                    if wide or header:
-                        with_events.add(node.task_id)
-                    copies.append(
-                        _snapshot(node) if wide else flow_view(node, with_events=header)
-                    )
-                    if node.children and len(node.children) <= FLOW_SLICE:
-                        _enqueue(node.children, queued, todo)
-            for copy in copies:
-                graph[copy.task_id] = copy
-                if len(copy.children) > FLOW_SLICE:
-                    _enqueue(copy.children, queued, todo)
+                    ):
+                        with_events.add(node_id)
+                        graph[node_id] = flow_view(node, with_events=True)
+                    else:
+                        graph[node_id] = flow_view(node)
+                    if not children:
+                        continue
+                    if len(children) <= FLOW_SLICE:
+                        _enqueue(children, queued, todo)
+                    else:
+                        deferred.append(graph[node_id].children)
+            for kids in deferred:
+                _enqueue(kids, queued, todo)
         return graph, with_events
 
     def _events_of(self, ids: list[str]) -> dict[str, list[TaskEvent]]:
