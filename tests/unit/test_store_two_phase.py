@@ -601,7 +601,9 @@ def test_filtered_graph_page_drops_a_root_evicted_and_recreated_meanwhile() -> N
     assert page.total == 5
 
 
-def test_unfiltered_graph_page_is_one_hold_so_a_parent_cannot_arrive_between() -> None:
+def test_unfiltered_graph_page_total_is_fixed_by_the_page_hold_when_roots_gain_parents() -> (
+    None
+):
     store = GraphStore()
     _flows(store, 11)
     store.add_event(_ev("anchor", TaskState.STARTED, 650))

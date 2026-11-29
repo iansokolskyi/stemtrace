@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import gc
 import json
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -18,9 +19,9 @@ import pytest
 from fastapi import FastAPI
 
 from stemtrace.core.events import TaskEvent, TaskState
-from stemtrace.core.graph import NodeType, flow_summary, member_row_ends
+from stemtrace.core.graph import NodeType, TaskNode, flow_summary, member_row_ends
 from stemtrace.server.api.routes import create_api_router
-from stemtrace.server.store import GraphStore, RootFlows, _snapshot
+from stemtrace.server.store import FLOW_SLICE, GraphStore, RootFlows, _snapshot
 from tests.conftest import InterleavingLock
 from tests.unit.test_store_bounded_reads import _longest_hold, _TimedLock
 from tests.unit.test_summary_routes_off_loop import (
@@ -196,11 +197,11 @@ def _count_at_each_hold(store: GraphStore, act: Any) -> InterleavingLock:
 def test_get_root_flows_with_nodes_added_between_holds_counts_a_consistent_subset() -> (
     None
 ):
-    store = _chain_store(40)
+    store = _chain_store(400)
     added: list[str] = []
 
     def act(n: int) -> None:
-        tail = f"m{39 + len(added)}"
+        tail = f"m{399 + len(added)}"
         added.append(f"x{n}")
         _member(store, 1000 + n, group=None, parent=tail, prefix="x")
 
@@ -211,7 +212,7 @@ def test_get_root_flows_with_nodes_added_between_holds_counts_a_consistent_subse
     summary = page.summaries["m0"]
     assert lock.interleavings > 10, "the read must span many holds"
     assert summary.task_count == sum(summary.state_counts.values())
-    assert 40 <= summary.task_count <= 40 + len(added)
+    assert 400 <= summary.task_count <= 400 + len(added)
     assert summary.state_counts == {"SUCCESS": summary.task_count}
 
 
@@ -329,3 +330,173 @@ async def test_graph_list_at_8800_members_keeps_loop_lag_within_budget(
     longest = await _longest_loop_hold(app, path)
 
     assert longest <= MAX_LOOP_WORK, f"loop did {longest} events (max {MAX_LOOP_WORK})"
+
+
+# --- L3, L4: what a read copies, and how many holds it takes -----------------------
+
+
+def _fan_store(width: int) -> GraphStore:
+    store = GraphStore(max_nodes=width + 100)
+    _member(store, 0, group=None)
+    for i in range(1, width):
+        _member(store, i, group=None, parent="m0")
+    return store
+
+
+def _comb_store(length: int) -> GraphStore:
+    """A chain whose every node also has a leaf child."""
+    store = GraphStore(max_nodes=2 * length + 100)
+    _member(store, 0, group=None)
+    for i in range(1, length):
+        _member(store, i, group=None, parent=f"m{i - 1}")
+    for i in range(length):
+        _member(store, i, group=None, parent=f"m{i}", prefix="leaf")
+    return store
+
+
+SHAPES = {
+    "chain": _chain_store,
+    "fan": _fan_store,
+    "comb": _comb_store,
+    "group": _group_store,
+}
+
+
+@pytest.mark.parametrize("shape", ["chain", "fan", "comb"])
+def test_get_root_flows_on_a_task_rooted_flow_copies_no_events_but_the_roots(
+    shape: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = SHAPES[shape](300)
+    full_copies: list[str] = []
+    real = TaskNode.snapshot
+
+    def counting(self: TaskNode) -> TaskNode:
+        full_copies.append(self.task_id)
+        return real(self)
+
+    monkeypatch.setattr(TaskNode, "snapshot", counting)
+
+    page = store.get_root_flows(limit=5, with_member_ends=True)
+
+    assert full_copies == ["m0"], "only the page's root is a full copy"
+    graph, with_events = store._read_flow(page.roots[0])
+    assert with_events == {"m0"}
+    assert page.summaries["m0"].task_count == len(graph) >= 300
+    assert all(not n.events for i, n in graph.items() if i != "m0")
+
+
+def test_get_root_flows_copies_the_events_of_a_failed_member_but_not_of_the_rest() -> (
+    None
+):
+    store = GraphStore()
+    _member(store, 0, group=None)
+    for i in range(1, 6):
+        _member(
+            store,
+            i,
+            group=None,
+            parent="m0",
+            state=TaskState.FAILURE if i == 3 else TaskState.SUCCESS,
+        )
+
+    graph, with_events = store._read_flow(_snapshot(store._graph.nodes["m0"]))
+
+    assert with_events == {"m0", "m3"}
+    assert [len(n.events) for n in graph.values()] == [
+        1 if i in with_events else 0 for i in graph
+    ]
+
+
+def _best_ms(call: Any) -> float:
+    best = float("inf")
+    for _ in range(3):
+        start = time.perf_counter()
+        call()
+        best = min(best, time.perf_counter() - start)
+    return best * 1000
+
+
+@pytest.mark.parametrize("shape", ["chain", "fan"])
+def test_get_root_flows_costs_a_fraction_of_a_full_copy_of_the_flow(
+    shape: str,
+) -> None:
+    """L3 in time: the base read the live nodes; copying every node whole costs more."""
+    store = SHAPES[shape](BIG)
+    nodes = list(store._graph.nodes.values())
+
+    read_ms = _best_ms(lambda: store.get_root_flows(limit=50))
+    full_ms = _best_ms(lambda: [_snapshot(n) for n in nodes])
+
+    assert read_ms <= 0.6 * full_ms, (
+        f"read {read_ms:.1f} ms, a full copy of {len(nodes)} nodes {full_ms:.1f} ms"
+    )
+
+
+@pytest.mark.parametrize("shape", ["chain", "fan", "comb", "group"])
+@pytest.mark.parametrize("size", [1, 31, 32, 33, 330, 1_000])
+def test_get_root_flows_takes_about_one_hold_per_slice_of_nodes_on_any_shape(
+    shape: str, size: int
+) -> None:
+    store = SHAPES[shape](size)
+    lock = _count_at_each_hold(store, lambda n: None)
+
+    page = store.get_root_flows(limit=5)
+
+    nodes = sum(s.task_count for s in page.summaries.values())
+    assert lock.interleavings <= 1 + -(-nodes // FLOW_SLICE) + len(page.roots)
+    assert nodes >= size
+
+
+def test_get_root_flows_with_a_repeated_or_looping_child_reads_each_node_once() -> None:
+    store = _chain_store(5)
+    nodes = store._graph.nodes
+    nodes["m1"].children.extend(["m1", "m2", "m2", "m0", "m1"])
+    nodes["m4"].children.append("m2")
+    nodes["m0"].children.append("m1")
+
+    def act(n: int) -> None:
+        assert n < 100, "the read does not end"
+
+    lock = _count_at_each_hold(store, act)
+
+    page = store.get_root_flows(limit=1)
+
+    assert page.summaries["m0"].task_count == 5
+    assert lock.interleavings == 2
+
+
+# --- R2 again: a copy does not change after it is taken ----------------------------
+
+
+@pytest.mark.parametrize("shape", ["group", "chain"])
+def test_get_root_flows_keeps_the_state_a_node_had_when_it_was_copied(
+    shape: str,
+) -> None:
+    store = SHAPES[shape](100)
+    live_events = store._graph.nodes["m1"].events
+
+    def act(n: int) -> None:
+        if n == 3:  # m0..m1 were copied by the first slice hold
+            _member(
+                store,
+                1,
+                state=TaskState.FAILURE,
+                group="G" if shape == "group" else None,
+                parent=None if shape == "group" else "m0",
+            )
+
+    lock = _count_at_each_hold(store, act)
+
+    page = store.get_root_flows(limit=1, with_member_ends=True)
+
+    assert lock.interleavings >= 3
+    summary = next(iter(page.summaries.values()))
+    assert store._graph.nodes["m1"].state == TaskState.FAILURE, "intake changed m1"
+    assert len(live_events) == 2
+    assert summary.state_counts == {"SUCCESS": 100}
+    assert summary.state == TaskState.SUCCESS
+    if shape == "group":
+        assert page.related["m1"].state == TaskState.SUCCESS
+        ends = {e.task_id: e for e in next(iter((page.member_ends or {}).values()))}
+        assert ends["m1"].events is not live_events
+        assert len(ends["m1"].events) == 1

@@ -202,8 +202,8 @@ class TestGraphStoreConsistency:
 
         assert len(page.roots) == 5
         assert [s.task_count for s in page.summaries.values()] == [3] * 5
-        # The page hold, then a slice hold for each level of a chain (two below each root)
-        assert lock.interleavings == 1 + 5 * 2
+        # The page hold, then one slice hold for each root (a slice fills across levels)
+        assert lock.interleavings == 1 + 5
 
 
 @pytest.fixture
