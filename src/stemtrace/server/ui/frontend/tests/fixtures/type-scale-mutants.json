@@ -106,7 +106,15 @@
     "<span className=\"font-[weight:var(--w)]\" />",
     "<span className=\"font-[number:var(--w)]\" />",
     "<span className=\"font-[var(--w)]\" />",
-    "<span className=\"font-[601]\" />"
+    "<span className=\"font-[601]\" />",
+    "<span className=\"[font:bold_12px_Inter]\" />",
+    "<span className=\"[font:700_12px_Inter]\" />",
+    "@theme { --font-weight-semibold: 700; }",
+    "  --font-weight-medium: 650;",
+    ".a { font-variation-settings: \"wght\" 700; }",
+    "<span className=\"[font-variation-settings:'wght'_700]\" />",
+    "const s = { fontVariationSettings: '\"wght\" 650' }",
+    "<span className=\"[font:500_14px_Inter]\" />"
   ],
   "pass": [
     "<span className=\"text-meta\" />",
@@ -169,6 +177,14 @@
     "<span className=\"font-(family-name:--mono)\" />",
     "<span className=\"font-[600]\" />",
     ".a { font-weight: 600; }",
-    "<text fontWeight={600} />"
+    "<text fontWeight={600} />",
+    "<span className=\"font-['Inter']\" />",
+    "<span className=\"font-[Inter]\" />",
+    "<span className=\"font-[ui-monospace]\" />",
+    "<span className=\"font-[family-name:var(--mono)]\" />",
+    "<span className=\"font-[family-name:'Inter']\" />",
+    "<span className=\"[font:500_13px_Inter]\" />",
+    "  --font-weight-medium: 500;",
+    ".a { font-variation-settings: \"wght\" 600; }"
   ]
 }

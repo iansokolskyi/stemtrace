@@ -8,7 +8,8 @@
 // and `var(--text-*)` uses.
 // Weights: nothing above 600 (`font-bold`, `font-extrabold`, `font-black`, `font-[650]`,
 // `font-[number:700]`, `[font-weight:700]`, `fontWeight`, `font-weight`, a bold anywhere before
-// the size in the `font` shorthand). A weight read from a variable (`font-(--w)`,
+// the size in the `font` shorthand, Tailwind's `[font:bold_12px_Inter]` included, a
+// `--font-weight-*` theme override, the `wght` axis of `font-variation-settings`). A weight read from a variable (`font-(--w)`,
 // `font-(weight:--w)`, `font-[var(--w)]`, `var(--w)`, a JS identifier) is unknown and fails
 // unless the line has a comment. `<b>`, `<strong>` and `<th>` render bold by default (Tailwind's
 // preflight sets `bolder` on b and strong), so each needs a weight of 600 or less on the same
@@ -142,6 +143,15 @@ function tagHasLightWeight(tag, constants) {
   return !/^\d/.test(prop[1]) || Number(prop[1]) <= 600
 }
 
+/** A `font` shorthand's value; inside a Tailwind `[font:...]` class it ends at `]` and `_` is a space. */
+function shorthandValue(line, match) {
+  if (line[match.index - 1] !== '[') return match[1]
+  return match[1].split(']')[0].replace(/_/g, ' ')
+}
+
+/** A `font-[...]` value Tailwind compiles to a font family, not a weight. */
+const FAMILY_ARBITRARY = /^(family-name:|['"]|(?!(?:number|weight):)[a-z][\w-]*$)/i
+
 /** One line of source: the offending snippets, each with what is wrong. */
 export function lineProblems(line) {
   const found = []
@@ -170,7 +180,7 @@ export function lineProblems(line) {
 
   // The font shorthand (CSS, style objects) and canvas `.font =`
   for (const m of line.matchAll(/(?<![\w-])['"]?font['"]?\s*[:=]\s*([^;}\n]+)/gi)) {
-    const size = shorthandSize(norm(m[1]))
+    const size = shorthandSize(norm(shorthandValue(line, m)))
     if (size !== null && !isAllowedFontSize(size)) {
       found.push([m[0].trim(), 'a font shorthand size off the scale'])
     }
@@ -183,6 +193,7 @@ export function lineProblems(line) {
   }
   for (const m of line.matchAll(/(?<![\w-])font-\[((?:number:|weight:)?[^\]]*)\]/g)) {
     const verdict = weightVerdict(m[1])
+    if (verdict === 'unknown' && FAMILY_ARBITRARY.test(m[1])) continue
     if (verdict === 'heavy' || (verdict === 'unknown' && !comment)) {
       found.push([m[0], 'a font weight above 600, or from a variable'])
     }
@@ -206,9 +217,28 @@ export function lineProblems(line) {
   }
   // The font shorthand: a bold anywhere before the size
   for (const m of line.matchAll(/(?<![\w-])['"]?font['"]?\s*[:=]\s*([^;}\n]+)/gi)) {
-    const weights = shorthandWeights(norm(m[1]))
+    const weights = shorthandWeights(norm(shorthandValue(line, m)))
     if (weights.some((t) => weightVerdict(t) === 'heavy' || (/^var\(/.test(t) && !comment))) {
       found.push([m[0].trim(), 'a font shorthand weight above 600'])
+    }
+  }
+
+  // Theme overrides: `--font-weight-semibold: 700` reweights every `font-semibold`
+  for (const m of line.matchAll(/--font-weight-[\w-]+['"]?\s*:\s*([^;}\n]+)/g)) {
+    const verdict = weightVerdict(m[1])
+    if (verdict === 'heavy' || (verdict === 'unknown' && !comment)) {
+      found.push([m[0].trim(), 'a theme font weight above 600, or from a variable'])
+    }
+  }
+  // The variable font's `wght` axis (Inter is loaded as a variable font)
+  for (const m of line.matchAll(
+    /(?:font-variation-settings|fontVariationSettings)['"]?\s*[:=]\s*\{?\s*([^;}\]\n]+)/gi,
+  )) {
+    const axis = /wght['"]?[\s_,]*([\w.()-]+)/i.exec(m[1].replace(/_/g, ' '))
+    if (!axis) continue
+    const verdict = weightVerdict(axis[1])
+    if (verdict === 'heavy' || (verdict === 'unknown' && !comment)) {
+      found.push([m[0].trim(), 'a wght axis above 600, or from a variable'])
     }
   }
 
