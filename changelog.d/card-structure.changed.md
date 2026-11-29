@@ -3,8 +3,8 @@
   title is gone, and the failures table no longer has a "First seen" column.
 - The Overview worker list and the card's two lists are separated by rules instead of nested
   boxes. The Anomalies tile no longer shows a fixed list of anomaly kinds.
-- The Anomalies page links, the task page header links, **Filter** and **Jump to failure** no
-  longer repeat their label with an icon. Back, the navigation items and the search button keep
-  their icons. All icons use a stroke width of 2.
+- The anomaly action links (on the Anomalies page, in the task page callout and in the side
+  panel), the task page header links, the side panel's task link, **Filter** and **Jump to
+  failure** no longer repeat their label with an icon. All icons use a stroke width of 2.
 - The failure count in the exception panel uses the same figure style as other counts.
 - Loading placeholders are visible on dark surfaces.
