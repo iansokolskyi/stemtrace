@@ -538,3 +538,23 @@ def test_get_root_flows_with_a_node_evicted_before_its_slice_leaves_it_out() -> 
     count = page.summaries["m0"].task_count
     assert count == sum(page.summaries["m0"].state_counts.values())
     assert 40 <= count < 100
+
+
+def test_get_root_flows_with_a_row_end_evicted_before_its_events_are_read_names_it_bare() -> (
+    None
+):
+    store = _generated("rows")
+    real = store._events_of
+
+    def evicting(ids: list[str]) -> dict[str, list[Any]]:
+        del store._graph.nodes["m11"]
+        return real(ids)
+
+    store._events_of = evicting  # type: ignore[method-assign]  # a seam for the race
+
+    page = store.get_root_flows(limit=5, with_member_ends=True)
+
+    ends = {
+        e.task_id: len(e.events) for e in next(iter((page.member_ends or {}).values()))
+    }
+    assert ends == {"m11": 0, "m12": 1, "m13": 1}
