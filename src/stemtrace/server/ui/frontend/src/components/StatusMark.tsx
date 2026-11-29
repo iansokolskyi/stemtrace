@@ -7,7 +7,7 @@ interface StatusMarkProps {
   status: string
   word: string
   icon: IconName
-  /** Loud: a filled icon block and bold ink. Quiet: muted regular text and an outline icon. */
+  /** Loud: a filled icon block and medium-weight ink. Quiet: muted regular text and an outline icon. */
   loud: boolean
   /** Fill of the loud icon block (full class names, so Tailwind sees them). */
   block: string
@@ -40,7 +40,7 @@ export function StatusMark({
           loud && block,
         )}
       >
-        <Icon name={icon} size={loud ? 12 : 14} className={loud ? '[stroke-width:2.5]' : ''} />
+        <Icon name={icon} size={loud ? 12 : 14} />
       </span>
       {word}
     </span>

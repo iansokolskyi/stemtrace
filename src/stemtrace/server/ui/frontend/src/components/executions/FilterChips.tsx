@@ -8,7 +8,6 @@ import {
 } from 'react'
 import type { ExecutionFilters } from '@/api/client'
 import { parseDateParam } from '@/utils/format'
-import { Icon } from '../Icon'
 import { FIELD_LABEL, type FilterField, FilterPopover, stateWord } from './FilterPopover'
 import type { FilterSuggestions } from './suggestions'
 
@@ -261,7 +260,6 @@ export function FilterChips({
         onClick={(event) => openFrom(event.currentTarget, { by: 'add', field: null, exact: false })}
         className="flex h-[26px] items-center gap-1.5 rounded-[3px] bg-raised px-2.5 text-small font-medium text-ink hover:bg-press"
       >
-        <Icon name="plus" size={13} />
         Filter
       </button>
       {chips.length > 0 && (

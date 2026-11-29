@@ -5,7 +5,7 @@ import { Icon, type IconName } from './Icon'
 interface Look {
   word: string
   icon: IconName
-  /** Normal states are quiet; only failure and retry get a filled block and bold. */
+  /** Normal states are quiet; only failure and retry get a filled block and heavier ink. */
   loud: boolean
   /** Fill of the loud icon block (full class names, so Tailwind sees them). */
   block: string
@@ -54,7 +54,7 @@ interface StatusChipProps {
 /**
  * A task state as icon plus word, never colour alone. Success, running and the other normal
  * states are quiet (muted regular text, outline icon); failure and retry are loud (a filled
- * icon block and bold ink text).
+ * icon block and medium-weight ink text).
  */
 export function StatusChip({
   state,
@@ -83,7 +83,7 @@ export function StatusChip({
           loud && look.block,
         )}
       >
-        <Icon name={look.icon} size={loud ? 12 : 14} className={loud ? '[stroke-width:2.5]' : ''} />
+        <Icon name={look.icon} size={loud ? 12 : 14} />
       </span>
       {label ?? look.word}
     </span>

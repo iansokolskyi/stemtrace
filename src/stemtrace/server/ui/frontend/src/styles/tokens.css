@@ -20,6 +20,7 @@
   --track: #787e85;
   --hover: rgba(26, 28, 30, 0.06);
   --press: #dee0e3;
+  --skeleton: #d1d4d8;
   --scrim: rgba(26, 28, 30, 0.45);
   --shadow: 0 14px 36px rgba(26, 28, 30, 0.24);
   --shadow-side: -14px 0 36px -12px rgba(26, 28, 30, 0.3);
@@ -66,6 +67,7 @@
     --track: #7a8188;
     --hover: rgba(236, 237, 238, 0.07);
     --press: #313639;
+    --skeleton: #3a4045;
     --scrim: rgba(0, 0, 0, 0.6);
     --shadow: 0 14px 36px rgba(6, 8, 10, 0.62);
     --shadow-side: -14px 0 36px -12px rgba(6, 8, 10, 0.6);
@@ -106,6 +108,7 @@
   --track: #7a8188;
   --hover: rgba(236, 237, 238, 0.07);
   --press: #313639;
+  --skeleton: #3a4045;
   --scrim: rgba(0, 0, 0, 0.6);
   --shadow: 0 14px 36px rgba(6, 8, 10, 0.62);
   --shadow-side: -14px 0 36px -12px rgba(6, 8, 10, 0.6);

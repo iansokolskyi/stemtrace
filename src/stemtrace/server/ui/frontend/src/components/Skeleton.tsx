@@ -15,7 +15,7 @@ export function Skeleton({ card, className }: SkeletonProps): ReactElement {
       aria-hidden="true"
       className={clsx(
         'animate-pulse',
-        card ? 'rounded-lg bg-surface' : 'rounded-[3px] bg-raised',
+        card ? 'rounded-lg bg-surface' : 'rounded-[3px] bg-skeleton',
         className,
       )}
     />

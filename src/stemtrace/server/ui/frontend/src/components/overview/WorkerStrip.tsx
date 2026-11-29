@@ -25,7 +25,7 @@ export function WorkerStrip({
   const panel = usePanel()
   return (
     <section aria-labelledby="h-workers" className="mb-4 min-w-0 rounded-lg bg-surface">
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-4 pt-3.5 pb-2">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-4 pt-4 pb-3.5">
         <h2 id="h-workers" className="text-title font-semibold">
           Workers
         </h2>
@@ -46,7 +46,7 @@ export function WorkerStrip({
       ) : (
         <div
           data-testid="worker-strip"
-          className="grid grid-cols-2 gap-2.5 px-4 pt-2 pb-4 min-[900px]:grid-cols-3 min-[1280px]:grid-cols-5"
+          className="worker-strip grid grid-cols-2 overflow-hidden rounded-b-lg min-[900px]:grid-cols-3 min-[1280px]:grid-cols-5"
         >
           {(hosts ?? []).map(({ hostname, processes, leading }) => {
             const offline = leading.status === 'offline'
@@ -57,8 +57,8 @@ export function WorkerStrip({
                 type="button"
                 {...openerProps(panel, { kind: 'worker', id: hostname })}
                 className={clsx(
-                  'flex min-w-0 flex-col items-start gap-1 rounded-lg p-3 text-left hover:bg-press data-[on]:outline-2 data-[on]:-outline-offset-2 data-[on]:outline-ink',
-                  offline ? 'bg-[color-mix(in_srgb,var(--failure)_8%,var(--raised))]' : 'bg-raised',
+                  'worker-cell relative flex min-w-0 flex-col items-start gap-1 px-4 py-3 text-left hover:bg-hover data-[on]:outline-2 data-[on]:-outline-offset-2 data-[on]:outline-ink',
+                  offline && 'bg-[color-mix(in_srgb,var(--failure)_8%,var(--surface))]',
                 )}
               >
                 <span title={hostname} className="max-w-full truncate text-body font-medium">

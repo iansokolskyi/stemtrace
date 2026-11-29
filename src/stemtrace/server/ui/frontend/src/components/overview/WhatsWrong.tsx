@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import type { FailureGroup } from '@/api/client'
 import { Icon } from '@/components/Icon'
+import { TableSkeleton } from '@/components/TableSkeleton'
 import { TaskName } from '@/components/TaskName'
 import { exceptionId } from '@/components/triage/exceptionId'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
@@ -10,6 +11,7 @@ import { formatAgo, formatCount } from '@/utils/format'
 import { AnomalyList } from './AnomalyList'
 import type { OverviewAnomalies } from './anomalyData'
 import { LoadError } from './LoadError'
+import { SubHeading } from './SubHeading'
 
 interface WhatsWrongProps {
   groups: FailureGroup[] | undefined
@@ -21,6 +23,8 @@ interface WhatsWrongProps {
   windowWords: string | undefined
   /** Undefined while loading and when the server has no anomalies endpoint. */
   anomalies: OverviewAnomalies | undefined
+  /** The anomalies request failed (an older server answers 404): it has answered, with nothing. */
+  anomaliesFailed: boolean
 }
 
 const TH = 'th-band h-9 whitespace-nowrap px-2.5 text-left first:pl-4 last:pr-4'
@@ -28,7 +32,7 @@ const TD = 'px-2.5 py-1 text-small first:pl-4 last:pr-4'
 
 /**
  * Failures grouped by exception class and the anomalies now, each row opening in the triage
- * panel. Always present: with neither it says "All clear" (only once the anomalies are known).
+ * panel. Always present: a skeleton until both are known, then "All clear" when neither exists.
  */
 export function WhatsWrong({
   groups,
@@ -36,30 +40,29 @@ export function WhatsWrong({
   stale,
   windowWords,
   anomalies,
+  anomaliesFailed,
 }: WhatsWrongProps): ReactElement {
   const panel = usePanel()
   const scope = windowWords ? ` in ${windowWords}` : ''
   const count = groups?.length ?? 0
   const failuresNone = groups !== undefined && count === 0
   const hasAnomalies = (anomalies?.total ?? 0) > 0
+  // The card's structure depends on both queries, so it shows a skeleton until each has answered
+  // or failed; the table then never moves on load.
+  const pending =
+    (groups === undefined && view.phase !== 'error') ||
+    (anomalies === undefined && !anomaliesFailed)
   const allClear = failuresNone && !stale && anomalies !== undefined && !hasAnomalies
   return (
     <section aria-labelledby="h-wrong" className="mb-4 min-w-0 rounded-lg bg-surface">
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-4 pt-3.5 pb-2">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-4 pt-4 pb-3.5">
         <h2 id="h-wrong" className="text-title font-semibold">
           What’s wrong
         </h2>
-        <span className="min-h-4 text-small text-muted">
-          {groups &&
-            !stale &&
-            `${count} failing exception${count === 1 ? '' : 's'}${scope}.${
-              anomalies
-                ? ` ${anomalies.total} anomal${anomalies.total === 1 ? 'y' : 'ies'} now.`
-                : ''
-            }`}
-        </span>
       </div>
-      {allClear ? (
+      {pending ? (
+        <TableSkeleton label="failures" rows={3} bare />
+      ) : allClear ? (
         <p className="m-0 flex items-center gap-2 px-4 pt-2 pb-4 text-small text-muted">
           <Icon name="check" size={16} />
           All clear: no failures or anomalies{scope}.
@@ -68,24 +71,20 @@ export function WhatsWrong({
         <div
           className={
             hasAnomalies
-              ? 'pb-1.5 min-[1560px]:grid min-[1560px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] min-[1560px]:gap-x-6'
-              : 'pb-1.5'
+              ? 'border-t border-rule min-[1560px]:grid min-[1560px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
+              : ''
           }
         >
           <div className="min-w-0">
-            <div className="flex items-baseline gap-2 px-4 pt-2 pb-1.5">
-              <h3 className="m-0 text-body font-medium text-ink">Failures by exception</h3>
-              {/* A sibling of the heading, so its accessible name stays the words; hidden at 0. */}
-              {groups !== undefined && !stale && count > 0 && (
-                <span data-testid="failures-count" className="text-small text-muted">
-                  {count}
-                </span>
-              )}
-            </div>
+            {hasAnomalies && (
+              <SubHeading
+                title="Failures"
+                count={groups !== undefined && !stale ? count : undefined}
+                testId="failures-count"
+              />
+            )}
             {view.phase === 'error' ? (
               <LoadError what="the failures" view={view} />
-            ) : groups === undefined ? (
-              <p className="m-0 px-4 py-3 text-small text-muted">Loading failures…</p>
             ) : failuresNone ? (
               <p className="m-0 flex items-center gap-2 px-4 py-3 text-small text-muted">
                 <Icon name="check" size={16} />
@@ -104,9 +103,6 @@ export function WhatsWrong({
                       </th>
                       <th scope="col" className={`${TH} text-right`}>
                         Count
-                      </th>
-                      <th scope="col" className={TH}>
-                        First seen
                       </th>
                       <th scope="col" className={TH}>
                         Last seen
@@ -153,9 +149,6 @@ export function WhatsWrong({
                           </td>
                           <td className={`${TD} text-right font-medium tabular-nums`}>
                             {formatCount(group.count)}
-                          </td>
-                          <td className={`${TD} whitespace-nowrap text-muted`}>
-                            {formatAgo(group.first_seen)}
                           </td>
                           <td className={`${TD} whitespace-nowrap text-muted`}>
                             {formatAgo(group.last_seen)}

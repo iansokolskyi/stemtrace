@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import { isNotFound } from '@/api/client'
 import { useTask } from '@/api/queries'
-import { Icon } from '@/components/Icon'
 import { LoadFailure } from '@/components/Notice'
 import { PageStale } from '@/components/PageStale'
 import { Skeleton, SkeletonRegion } from '@/components/Skeleton'
@@ -66,7 +65,6 @@ export function TaskBody({ id }: { id: string }): ReactElement {
           </Link>
           {hasFlow && (
             <Link to="/flows/$rootId" params={{ rootId: flowRootId }} className={BUTTON_QUIET}>
-              <Icon name="flow" size={13} />
               Open flow
             </Link>
           )}

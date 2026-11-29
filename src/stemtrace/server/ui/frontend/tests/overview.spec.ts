@@ -744,7 +744,7 @@ test.describe('Overview anomalies', () => {
     await expect(rows.nth(0)).toHaveAttribute('data-kind', 'no_workers_online')
     await expect(rows.nth(1)).toHaveAttribute('data-kind', 'stuck')
     await expect(rows.nth(2)).toHaveAttribute('data-kind', 'unregistered')
-    await expect(page.getByText('3 anomalies now.')).toBeVisible()
+    await expect(page.getByTestId('anomalies-count')).toHaveText('3')
   })
 
   test('a stuck item opens its explanation and its task, and links onward', async ({ page }) => {

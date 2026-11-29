@@ -45,7 +45,7 @@ export function AnomaliesTile({
         grade={total > 0 ? 'anomaly' : 'ok'}
         note={note}
         noteIcon="alert"
-        sub="stuck, interrupted, unregistered"
+        sub=""
       />
     </button>
   )

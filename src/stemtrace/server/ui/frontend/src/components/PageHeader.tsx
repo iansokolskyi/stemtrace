@@ -18,7 +18,7 @@ interface PageHeaderProps {
   testId?: string
 }
 
-/** The title block of every page: 22 px / 800 title with its summary inline. */
+/** The title block of every page: 22 px / 600 title with its summary inline. */
 export function PageHeader({
   title,
   summary,

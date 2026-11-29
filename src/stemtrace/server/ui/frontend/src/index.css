@@ -17,6 +17,7 @@
   --color-track: var(--track);
   --color-hover: var(--hover);
   --color-press: var(--press);
+  --color-skeleton: var(--skeleton);
   --color-scrim: var(--scrim);
   --color-sprout: var(--sprout);
   --color-success: var(--success);
@@ -379,4 +380,41 @@ body {
 .fcont .ctitle .bad {
   fill: var(--failure-t);
   font-weight: 500;
+}
+
+/* Overview worker strip: a rule runs the full card width above every row of cells, however many
+   cells the last row holds. The first cell of each row draws it; the column counts match the
+   grid's breakpoints in WorkerStrip.tsx. */
+.worker-strip {
+  container-type: inline-size;
+}
+.worker-cell::before {
+  content: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100cqw;
+  height: 1px;
+  background: var(--rule);
+  /* Later cells paint after this one; without it an offline cell's tint covers the rule */
+  z-index: 1;
+}
+.worker-cell:nth-child(2n + 1)::before {
+  content: "";
+}
+@media (min-width: 900px) {
+  .worker-cell:nth-child(2n + 1)::before {
+    content: none;
+  }
+  .worker-cell:nth-child(3n + 1)::before {
+    content: "";
+  }
+}
+@media (min-width: 1280px) {
+  .worker-cell:nth-child(3n + 1)::before {
+    content: none;
+  }
+  .worker-cell:nth-child(5n + 1)::before {
+    content: "";
+  }
 }

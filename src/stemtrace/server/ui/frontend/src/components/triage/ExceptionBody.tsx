@@ -25,7 +25,7 @@ export function ExceptionBody({ id, data }: { id: string; data: PanelData }): Re
             [
               'Failures',
               group && (
-                <b className="font-mono font-medium text-failure-t">{formatCount(group.count)}</b>
+                <b className="font-medium tabular-nums text-ink">{formatCount(group.count)}</b>
               ),
             ],
             [

@@ -190,7 +190,7 @@ export function RunsChart({
 
   return (
     <section aria-labelledby="h-chart" className="mb-4 min-w-0 rounded-lg bg-surface">
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 pt-3.5 pb-2">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 pt-4 pb-3.5">
         <h2 id="h-chart" className="text-title font-semibold">
           {title ? `Runs per ${title}` : 'Runs'}
         </h2>

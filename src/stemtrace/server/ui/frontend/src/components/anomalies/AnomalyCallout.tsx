@@ -21,7 +21,7 @@ export function AnomalyCallout({ anomaly, placement }: AnomalyCalloutProps): Rea
       className="mb-4 flex min-w-0 gap-3 rounded-lg bg-[color-mix(in_srgb,var(--anomaly)_12%,var(--surface))] px-4 py-3.5"
     >
       <div className="flex size-7 flex-none items-center justify-center rounded-[3px] bg-anomaly text-on-anomaly">
-        <Icon name="alert" size={18} className="[stroke-width:2.6]" />
+        <Icon name="alert" size={18} />
       </div>
       <div className="min-w-0">
         <h2 className="mb-0.5 text-body font-medium">{kindHeading(anomaly)}</h2>
