@@ -284,6 +284,11 @@ def _generated(name: str) -> GraphStore:
             _member(store, i)
     elif name == "group1":
         _member(store, 0)
+    elif name == "rows":  # each member is a two-task row: the end is the second task
+        for i in range(4):
+            _member(store, i)
+            _member(store, 10 + i, group=None, parent=f"m{i}")
+            store._graph.nodes[f"m{i}"].group_id = None
     else:  # nested
         _member(store, 0, group=None)
         for i in range(1, 7):
@@ -292,7 +297,7 @@ def _generated(name: str) -> GraphStore:
     return store
 
 
-FLOWS = [*_CAPTURES, "chain100", "group50", "group1", "nested"]
+FLOWS = [*_CAPTURES, "chain100", "group50", "group1", "nested", "rows"]
 
 
 @pytest.mark.parametrize("with_member_ends", [False, True])
@@ -505,3 +510,31 @@ def test_get_root_flows_keeps_the_state_a_node_had_when_it_was_copied(
         ends = {e.task_id: e for e in next(iter((page.member_ends or {}).values()))}
         assert ends["m1"].events is not live_events
         assert len(ends["m1"].events) == 1
+
+
+def test_get_root_flows_reads_a_node_with_more_children_than_a_slice() -> None:
+    store = GraphStore()
+    _member(store, 0, group=None)
+    _member(store, 1, group=None, parent="m0")
+    for i in range(2, 2 + 3 * FLOW_SLICE):
+        _member(store, i, group=None, parent="m1")
+
+    page = store.get_root_flows(limit=1)
+
+    assert page.summaries["m0"].task_count == 2 + 3 * FLOW_SLICE
+
+
+def test_get_root_flows_with_a_node_evicted_before_its_slice_leaves_it_out() -> None:
+    store = _chain_store(100)
+
+    def act(n: int) -> None:
+        if n == 2:
+            del store._graph.nodes["m40"]  # the third slice would have copied it
+
+    _count_at_each_hold(store, act)
+
+    page = store.get_root_flows(limit=1)
+
+    count = page.summaries["m0"].task_count
+    assert count == sum(page.summaries["m0"].state_counts.values())
+    assert 40 <= count < 100
