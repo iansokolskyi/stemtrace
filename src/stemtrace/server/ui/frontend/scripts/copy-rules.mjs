@@ -4,7 +4,8 @@
 // thing without a string to maintain.
 //
 // Checked (tests/fixtures/copy-mutants.json shows each): JSX text, JSX attribute strings, string
-// literals and the fixed parts of template literals, in .ts and .tsx. Not checked: comments, regular
+// literals and the fixed parts of template literals, in .ts and .tsx, after decoding JS escapes
+// and HTML entities; a JSX text node that is only a joiner counts too. Not checked: comments, regular
 // expression literals, import specifiers, and type-level unions (`'a' | 'b'`), because the `|`
 // there is outside the quotes. A literal that must hold a joiner (a delimiter that is split on,
 // never shown) carries a comment on its line or the line above: `copy-allow R3: <why>`.
@@ -16,8 +17,25 @@ const JOINERS = [
   { name: '·', test: (s) => s.includes('·') || s.includes('•') },
   { name: '|', test: (s) => s.includes('|') },
   { name: ' / ', test: (s) => /\s\/\s/.test(s) },
-  { name: '&middot; or &bull;', test: (s) => /&(middot|bull|#183|#8226);/.test(s) },
 ]
+
+const ENTITIES = {
+  middot: '·', centerdot: '·', CenterDot: '·', bull: '•', bullet: '•', verbar: '|', vert: '|',
+  VerticalLine: '|', sol: '/', nbsp: ' ',
+}
+
+/** The text a literal shows at runtime: JS escapes and HTML entities decoded. */
+function decoded(raw) {
+  return raw
+    .replace(/\\u\{([0-9a-f]+)\}|\\u([0-9a-f]{4})|\\x([0-9a-f]{2})/gi, (_, a, b, c) =>
+      String.fromCodePoint(Number.parseInt(a ?? b ?? c, 16)),
+    )
+    .replace(/&#x([0-9a-f]+);|&#(\d+);|&([A-Za-z]+);/g, (m, hex, dec, name) => {
+      if (hex) return String.fromCodePoint(Number.parseInt(hex, 16))
+      if (dec) return String.fromCodePoint(Number(dec))
+      return ENTITIES[name] ?? m
+    })
+}
 
 const ALLOW = /copy-allow:?\s+(R[1-8]|FRAG|H[1-4])\b/i
 
@@ -59,9 +77,19 @@ class Scanner {
     return false
   }
 
-  check(content, from, to, where) {
+  check(raw, from, to, where) {
+    const content = decoded(raw)
+    // A JSX text node that is only a joiner sits between two expressions: `{a}{' '}/{' '}{b}`
+    const bare = where === 'JSX text' ? content.trim() : ''
+    const before = this.text.slice(Math.max(0, from - 12), from)
+    const after = this.text.slice(to, to + 12)
+    const alone =
+      /^[·•|]$/.test(bare) ||
+      (bare === '/' &&
+        /\{\s*(['"`])\s+\1\s*\}$/.test(before) &&
+        /^\{\s*(['"`])\s+\1\s*\}/.test(after))
     for (const joiner of JOINERS) {
-      if (!joiner.test(content)) continue
+      if (!alone && !joiner.test(content)) continue
       if (this.allowed(from, to)) return
       const snippet = content.trim().replace(/\s+/g, ' ').slice(0, 40)
       this.problems.push(`line ${this.lineOf(from) + 1}: "${joiner.name}" joins parts in ${where} "${snippet}"`)
