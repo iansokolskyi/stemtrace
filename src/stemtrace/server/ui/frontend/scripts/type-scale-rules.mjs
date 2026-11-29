@@ -6,11 +6,11 @@
 // (quoted or not); `font` and `font-size` values in CSS, style objects and canvas strings, in any
 // case, in px, rem, em, pt, %, vw/vh, keywords or calc/clamp/min/max; and `--text-*` declarations
 // and `var(--text-*)` uses.
-// Weights: nothing at 700 or above (`font-bold`, `font-extrabold`, `font-black`, `font-[700]`,
+// Weights: nothing above 600 (`font-bold`, `font-extrabold`, `font-black`, `font-[650]`,
 // `font-[number:700]`, `[font-weight:700]`, `fontWeight`, `font-weight`, a bold anywhere before
 // the size in the `font` shorthand). A weight read from a variable (`font-(--w)`,
-// `font-(weight:--w)`, `var(--w)`, a JS identifier) is unknown and fails unless the line has a
-// comment saying the range. `<b>`, `<strong>` and `<th>` render bold by default (Tailwind's
+// `font-(weight:--w)`, `font-[var(--w)]`, `var(--w)`, a JS identifier) is unknown and fails
+// unless the line has a comment. `<b>`, `<strong>` and `<th>` render bold by default (Tailwind's
 // preflight sets `bolder` on b and strong), so each needs a weight of 600 or less on the same
 // tag: a plain `font-*` class (not behind a variant), `th-band` (500), or `fontWeight`; a
 // `className` constant is resolved from `const NAME = '...'` in the file or any scanned file.
@@ -69,14 +69,14 @@ function shorthandSize(value) {
 
 const COLOUR_ARBITRARY = /^(color:|#|rgb|hsl|oklch|oklab|color-mix|var\(--(?!text))/
 
-/** `heavy` for bold, bolder and 700 or more; `ok` for a lighter weight; `unknown` for the rest. */
+/** `heavy` for bold, bolder and above 600; `ok` for 600 or less; `unknown` for the rest. */
 function weightVerdict(value) {
   const v = norm(value)
     .replace(/\s*!important$/, '')
     .replace(/\]$/, '')
     .replace(/^(number|weight):/, '')
   if (/^(bold|bolder)$/.test(v)) return 'heavy'
-  if (/^\d+(\.\d+)?$/.test(v)) return Number(v) >= 700 ? 'heavy' : 'ok'
+  if (/^\d+(\.\d+)?$/.test(v)) return Number(v) > 600 ? 'heavy' : 'ok'
   if (/^(normal|lighter|inherit|initial|unset|revert|revert-layer)$/.test(v)) return 'ok'
   return 'unknown'
 }
@@ -179,10 +179,13 @@ export function lineProblems(line) {
   // Weights: Tailwind classes (with variants too), and JS, CSS and SVG properties
   const comment = HAS_COMMENT.test(line)
   for (const m of line.matchAll(/(?<![\w-])font-(?:bold|extrabold|black)(?![\w-])/g)) {
-    found.push([m[0], 'a font weight of 700 or more'])
+    found.push([m[0], 'a font weight above 600'])
   }
   for (const m of line.matchAll(/(?<![\w-])font-\[((?:number:|weight:)?[^\]]*)\]/g)) {
-    if (weightVerdict(m[1]) === 'heavy') found.push([m[0], 'a font weight of 700 or more'])
+    const verdict = weightVerdict(m[1])
+    if (verdict === 'heavy' || (verdict === 'unknown' && !comment)) {
+      found.push([m[0], 'a font weight above 600, or from a variable'])
+    }
   }
   for (const m of line.matchAll(/(?<![\w-])font-\((?:weight:)?--[\w-]+\)/g)) {
     if (!comment) found.push([m[0], 'a font weight from a variable'])
@@ -190,7 +193,7 @@ export function lineProblems(line) {
   for (const m of line.matchAll(/\[font-weight:([^\]]*)\]/g)) {
     const verdict = weightVerdict(m[1])
     if (verdict === 'heavy' || (verdict === 'unknown' && !comment)) {
-      found.push([m[0], 'a font weight of 700 or more, or from a variable'])
+      found.push([m[0], 'a font weight above 600, or from a variable'])
     }
   }
   for (const m of line.matchAll(
@@ -198,14 +201,14 @@ export function lineProblems(line) {
   )) {
     const verdict = weightVerdict(m[1])
     if (verdict === 'heavy' || (verdict === 'unknown' && !comment)) {
-      found.push([m[0].trim(), 'a font weight of 700 or more, or from a variable'])
+      found.push([m[0].trim(), 'a font weight above 600, or from a variable'])
     }
   }
   // The font shorthand: a bold anywhere before the size
   for (const m of line.matchAll(/(?<![\w-])['"]?font['"]?\s*[:=]\s*([^;}\n]+)/gi)) {
     const weights = shorthandWeights(norm(m[1]))
     if (weights.some((t) => weightVerdict(t) === 'heavy' || (/^var\(/.test(t) && !comment))) {
-      found.push([m[0].trim(), 'a font shorthand weight of 700 or more'])
+      found.push([m[0].trim(), 'a font shorthand weight above 600'])
     }
   }
 

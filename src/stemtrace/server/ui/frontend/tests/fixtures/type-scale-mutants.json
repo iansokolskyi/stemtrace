@@ -98,7 +98,15 @@
     "ctx.font = 'italic bold 12px Inter'",
     ".a { font-weight: var(--w); }",
     "<text fontWeight={weight} />",
-    "const s = { fontWeight: 'var(--w)' }"
+    "const s = { fontWeight: 'var(--w)' }",
+    "<span className=\"font-[650]\" />",
+    ".a { font-weight: 650; }",
+    "const s = { fontWeight: 650 }",
+    "<text fontWeight={650} />",
+    "<span className=\"font-[weight:var(--w)]\" />",
+    "<span className=\"font-[number:var(--w)]\" />",
+    "<span className=\"font-[var(--w)]\" />",
+    "<span className=\"font-[601]\" />"
   ],
   "pass": [
     "<span className=\"text-meta\" />",
@@ -158,6 +166,9 @@
     ".a { font: italic 500 12px var(--sans); }",
     ".a { font: italic 12px var(--sans); }",
     ".a { font-weight: var(--w); /* 400 to 600 */ }",
-    "<span className=\"font-(family-name:--mono)\" />"
+    "<span className=\"font-(family-name:--mono)\" />",
+    "<span className=\"font-[600]\" />",
+    ".a { font-weight: 600; }",
+    "<text fontWeight={600} />"
   ]
 }
