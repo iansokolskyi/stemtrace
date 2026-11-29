@@ -271,13 +271,11 @@ def _generated(name: str) -> GraphStore:
             _member(store, i)
     elif name == "group1":
         _member(store, 0)
-    elif name == "nested":
+    else:  # nested
         _member(store, 0, group=None)
         for i in range(1, 7):
             _member(store, i, group="N", parent="m0")
             _member(store, 10 + i, group=None, parent=f"m{i}")
-    else:
-        raise AssertionError(name)
     return store
 
 
