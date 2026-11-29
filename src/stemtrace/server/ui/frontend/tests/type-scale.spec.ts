@@ -141,7 +141,9 @@ test.describe('Header variants', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Mono/)
   })
 
-  test('Registry header keeps its height when the summary arrives, at 400 px', async ({ page }) => {
+  test('Registry header keeps its height when the registry arrives, at 400 px', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 400, height: 800 })
     let release = (): void => {}
     const gate = new Promise<void>((resolve) => {
@@ -157,7 +159,8 @@ test.describe('Header variants', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     const before = (await header.boundingBox())?.height ?? 0
     release()
-    await expect(header.locator('p')).toContainText('task name')
+    await expect(page.getByRole('table', { name: 'Registry' })).toBeVisible()
+    await expect(header.locator('p')).toHaveCount(0)
     const after = (await header.boundingBox())?.height ?? 0
     expect(after).toBe(before)
   })
