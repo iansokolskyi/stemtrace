@@ -1553,10 +1553,9 @@ class GraphStore:
                 ]
             for copy in copies:
                 graph[copy.task_id] = copy
-                for child_id in copy.children:
-                    if child_id not in queued:
-                        queued.add(child_id)
-                        todo.append(child_id)
+                fresh = [c for c in dict.fromkeys(copy.children) if c not in queued]
+                queued.update(fresh)
+                todo.extend(fresh)
         return graph
 
     def _page_of_roots(
