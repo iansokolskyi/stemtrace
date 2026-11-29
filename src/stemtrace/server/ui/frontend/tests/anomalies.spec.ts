@@ -120,7 +120,7 @@ test.describe('Anomalies page', () => {
     await open(page, [renamed, plainUnregistered])
     await expect(
       item(page, 'unregistered', 'sync_invoices_v2').getByTestId('anomaly-facts').locator('> span'),
-    ).toHaveText(['Pending 6 tasks', 'Renamed from billing.tasks.sync_invoices'])
+    ).toHaveText(['Pending 6 tasks', 'Similar to billing.tasks.sync_invoices'])
   })
 
   test('an unregistered name without a similar name has no rename hint', async ({ page }) => {

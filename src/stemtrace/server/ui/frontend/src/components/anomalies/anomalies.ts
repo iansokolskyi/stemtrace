@@ -49,7 +49,7 @@ export function anomalyFacts(anomaly: Anomaly): AnomalyFact[] {
       break
     case 'unregistered':
       facts.push({ label: 'Pending', value: tasks(anomaly.task_count) })
-      if (anomaly.similar_name) facts.push({ label: 'Renamed from', value: anomaly.similar_name })
+      if (anomaly.similar_name) facts.push({ label: 'Similar to', value: anomaly.similar_name })
       break
     case 'no_workers_online':
       facts.push({ label: 'Waiting', value: tasks(anomaly.task_count) })
