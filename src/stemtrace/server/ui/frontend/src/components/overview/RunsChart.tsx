@@ -394,11 +394,12 @@ export function RunsChart({
                     <text
                       x={MARGIN.l + i * bw}
                       y={height - 6}
-                      textAnchor="middle"
+                      textAnchor={i === 0 ? 'start' : 'middle'}
                       fontSize={11}
                       fill="var(--muted)"
                     >
-                      {clock(b.start)}
+                      {/* The first tick names the zone once, so the axis never reads as local time */}
+                      {i === 0 ? `${clock(b.start)} UTC` : clock(b.start)}
                     </text>
                   </g>
                 ) : null,

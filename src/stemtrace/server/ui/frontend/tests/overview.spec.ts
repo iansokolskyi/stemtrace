@@ -181,6 +181,17 @@ test.describe('Overview', () => {
     await page.getByTestId('runs-chart').getByRole('button').nth(0).click()
     await expect(panelOf(page)).toBeVisible()
   })
+
+  test('the axis and a selected span name their time zone once', async ({ page }) => {
+    await openOverview(page)
+    const ticks = page
+      .locator('[data-testid="runs-chart"] svg text')
+      .filter({ hasText: /\d\d:\d\d/ })
+    await expect(ticks.filter({ hasText: /^\d\d:\d\d UTC$/ })).toHaveCount(1)
+    await expect(ticks.first()).toHaveText(/ UTC$/)
+    await page.getByTestId('chart-bar').nth(0).click()
+    await expect(panelOf(page).getByRole('heading').first()).toHaveText(/^\d\d:\d\d–\d\d:\d\d UTC$/)
+  })
 })
 
 test.describe('Triage panel URL state', () => {
