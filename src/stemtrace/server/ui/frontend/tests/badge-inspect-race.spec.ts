@@ -124,7 +124,10 @@ test.describe('Cold load while the badge inspect is in flight', () => {
     await expect(listed).toHaveCount(1)
     await expect(listed).toContainText('billing.tasks.sync_invoices_v2')
     await expect(
-      page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /Anomalies/ }),
-    ).toHaveText('Anomalies1')
+      page
+        .getByRole('navigation', { name: 'Sections' })
+        .getByRole('link', { name: /Anomalies/ })
+        .getByTestId('nav-badge'),
+    ).toHaveText('1 anomaly')
   })
 })
