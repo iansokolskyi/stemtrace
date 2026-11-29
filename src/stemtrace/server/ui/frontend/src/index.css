@@ -396,6 +396,8 @@ body {
   width: 100cqw;
   height: 1px;
   background: var(--rule);
+  /* Later cells paint after this one; without it an offline cell's tint covers the rule */
+  z-index: 1;
 }
 .worker-cell:nth-child(2n + 1)::before {
   content: "";

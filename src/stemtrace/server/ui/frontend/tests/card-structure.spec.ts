@@ -17,6 +17,46 @@ test.skip(process.env.E2E_MODE === 'real', 'Mock-only test')
 
 type Api = Awaited<ReturnType<typeof setupMockApi>>
 
+/** Hostnames of strip cells whose top edge, at the cell's centre, is not painted in the rule colour. */
+async function paintedRuleGaps(page: Page, strip: Locator): Promise<string[]> {
+  const rule = await tokenColour(page, 'rule')
+  const cells = await strip.evaluate((grid) => {
+    const g = grid.getBoundingClientRect()
+    return [...grid.children].map((cell) => {
+      const c = cell.getBoundingClientRect()
+      return {
+        name: cell.querySelector('[title]')?.getAttribute('title') ?? '',
+        x: Math.round(c.left - g.left + c.width / 2),
+        y: Math.round(c.top - g.top),
+      }
+    })
+  })
+  const png = (await strip.screenshot({ animations: 'disabled' })).toString('base64')
+  return page.evaluate(
+    async ({ png, cells, rule }) => {
+      const want = (rule.match(/\d+/g) ?? []).slice(0, 3).map(Number)
+      const blob = await (await fetch(`data:image/png;base64,${png}`)).blob()
+      const bitmap = await createImageBitmap(blob)
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return ['no canvas']
+      ctx.drawImage(bitmap, 0, 0)
+      const scale = bitmap.width / Math.round(bitmap.width / window.devicePixelRatio)
+      return cells
+        .filter(({ x, y }) =>
+          // A row top can sit between device pixels, so the rule may land one row either side
+          [-1, 0, 1].every((dy) => {
+            const at = Math.max(0, Math.round(y * scale) + dy)
+            const px = ctx.getImageData(Math.round(x * scale), at, 1, 1).data
+            return want.some((v, i) => Math.abs(px[i] - v) > 4)
+          }),
+        )
+        .map(({ name }) => name)
+    },
+    { png, cells, rule },
+  )
+}
+
 async function openOverview(
   page: Page,
   {
@@ -224,6 +264,9 @@ test.describe('D1: no box in a box', () => {
         expect(rules.rows).toHaveLength(
           Math.ceil(hosts / (width >= 1280 ? 5 : width >= 900 ? 3 : 2)),
         )
+        // The rule is painted above every cell, offline (tinted) cells in later columns included
+        const missing = await paintedRuleGaps(page, strip)
+        expect(missing, 'cells whose top edge does not show the rule').toEqual([])
       })
     }
   }
