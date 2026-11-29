@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { AnomalyKind } from '@/api/anomalies'
+import { Tag, Tags } from '@/components/Tag'
 import { ALL_ANOMALIES_ID } from '@/components/triage/anomalyId'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
 import type { OverviewAnomalies } from './anomalyData'
@@ -25,14 +26,24 @@ export function AnomaliesTile({
   const panel = usePanel()
   const total = anomalies?.total ?? 0
   const kinds = anomalies
-    ? (Object.keys(KIND_WORDS) as AnomalyKind[])
-        .filter((kind) => anomalies.counts[kind] > 0)
-        .map((kind) => `${anomalies.counts[kind]} ${KIND_WORDS[kind]}`)
-        .join(', ')
-    : ''
-  let note = ''
+    ? (Object.keys(KIND_WORDS) as AnomalyKind[]).filter((kind) => anomalies.counts[kind] > 0)
+    : []
+  let note: ReactNode = ''
   if (failed) note = 'Unavailable'
-  else if (anomalies) note = total > 0 ? kinds : 'None'
+  else if (anomalies) {
+    note =
+      total > 0 ? (
+        <Tags>
+          {kinds.map((kind) => (
+            <Tag key={kind}>
+              {anomalies?.counts[kind]} {KIND_WORDS[kind]}
+            </Tag>
+          ))}
+        </Tags>
+      ) : (
+        'None'
+      )
+  }
   return (
     <button
       type="button"
@@ -45,7 +56,6 @@ export function AnomaliesTile({
         grade={total > 0 ? 'anomaly' : 'ok'}
         note={note}
         noteIcon="alert"
-        sub=""
       />
     </button>
   )

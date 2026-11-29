@@ -1,7 +1,8 @@
 import { type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { GraphNode } from '@/api/client'
 import { useTask } from '@/api/queries'
-import { flowSummary, flowTitle } from '@/components/flows/flowSummary'
+import { FlowTags } from '@/components/flows/FlowTags'
+import { flowTitle } from '@/components/flows/flowSummary'
 import { Icon } from '@/components/Icon'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStale } from '@/components/PageStale'
@@ -212,7 +213,7 @@ export function FlowPage({ nodes, rootId, view }: FlowPageProps): ReactElement {
       <PageHeader
         title={flowTitle(root.name)}
         status={<StatusChip state={summary.state} />}
-        summary={flowSummary(summary)}
+        tags={<FlowTags flow={summary} />}
         actions={
           <>
             <button

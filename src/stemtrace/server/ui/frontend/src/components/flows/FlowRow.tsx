@@ -4,7 +4,8 @@ import type { GraphNode } from '@/api/client'
 import { StatusChip } from '@/components/StatusChip'
 import { TaskName } from '@/components/TaskName'
 import { formatAgo } from '@/utils/format'
-import { flowRowTitle, flowSummary } from './flowSummary'
+import { FlowTags } from './FlowTags'
+import { flowRowTitle } from './flowSummary'
 
 interface FlowRowProps {
   graph: GraphNode
@@ -12,9 +13,8 @@ interface FlowRowProps {
   rowRef?: Ref<HTMLAnchorElement>
 }
 
-/** One flow of the list: a link to its page with the state, title, summary, root and age. */
+/** One flow of the list: a link to its page with the state, title, tags, root and age. */
 export function FlowRow({ graph, rowRef }: FlowRowProps) {
-  const summary = flowSummary(graph.flow)
   return (
     <Link
       ref={rowRef}
@@ -27,7 +27,7 @@ export function FlowRow({ graph, rowRef }: FlowRowProps) {
       <StatusChip state={graph.flow?.state ?? graph.state} />
       <span className="min-w-0">
         <b className="block truncate text-body font-medium">{flowRowTitle(graph)}</b>
-        {summary && <span className="block text-muted">{summary}</span>}
+        <FlowTags flow={graph.flow} className="my-0.5" />
         <span className="flex min-w-0 items-baseline gap-1.5 text-muted">
           root
           <TaskName name={graph.name} />

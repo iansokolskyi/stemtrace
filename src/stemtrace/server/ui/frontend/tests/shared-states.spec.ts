@@ -623,9 +623,7 @@ test.describe('Sessions and missing items', () => {
       return route.fulfill({ status: 404, json: { detail: 'not found' } })
     })
     await page.goto('/tasks/gone')
-    await expect(
-      page.getByText('This task is no longer stored. It may have left the retention window.'),
-    ).toBeVisible()
+    await expect(page.getByText('This task is no longer stored.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Back to executions' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0)
     await expect(page.getByText(/404/)).toHaveCount(0)
@@ -766,7 +764,7 @@ test.describe('An empty list that loaded is held data', () => {
       api: /\/api\/tasks(\?|$)/,
       waitMs: 13_000,
       setup: bare,
-      empty: (page) => page.getByText('No executions to display'),
+      empty: (page) => page.getByText('No executions'),
     },
     {
       name: 'Worker page without that worker',
@@ -789,7 +787,7 @@ test.describe('An empty list that loaded is held data', () => {
         api.clearTasks()
         await mockOverview(page, spikeScenario())
       },
-      empty: (page) => page.getByTestId('triage-panel').getByText('No runs match.'),
+      empty: (page) => page.getByTestId('triage-panel').getByText('No runs match'),
     },
   ]
 
@@ -1036,7 +1034,7 @@ test.describe('An item that is no longer stored, with data held', () => {
   test.skip(isRealMode, 'Mock-only tests')
 
   const goneLine = (what: string) =>
-    new RegExp(`^This ${what} is no longer stored\\. Showing data from \\d\\d:\\d\\d UTC\\.$`)
+    new RegExp(`^This ${what} is no longer stored\\. Data from \\d\\d:\\d\\d UTC$`)
 
   for (const c of [
     {

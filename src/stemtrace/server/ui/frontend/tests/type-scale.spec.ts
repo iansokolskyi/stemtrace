@@ -51,13 +51,11 @@ for (const path of PAGES) {
     await expectTitleStyle(page)
   })
 
-  test(`summary shares the title row on ${path} at 1280`, async ({ page }) => {
+  test(`header on ${path} holds a title and controls, with no summary line`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await open(page, path)
-    await expectSummaryOnTitleRow(
-      page,
-      page.getByRole('heading', { level: 1 }).locator('xpath=following-sibling::p'),
-    )
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 }).locator('xpath=../p')).toHaveCount(0)
   })
 }
 
@@ -73,7 +71,7 @@ test.describe('Overview heading levels', () => {
     await expect(sub).toHaveCSS('font-weight', '500')
     await expect(sub).toHaveCSS('color', await tokenColour(page, 'ink'))
 
-    const table = page.getByRole('table', { name: 'Failures by exception' })
+    const table = page.getByRole('table', { name: 'Failures' })
     const exception = table.getByRole('button').first()
     await expect(exception).toHaveCSS('font-family', /Inter Variable/)
     await expect(exception).toHaveCSS('font-size', '13px')
@@ -116,17 +114,14 @@ test.describe('Header variants', () => {
     await expect(exception).toHaveCSS('color', await tokenColour(page, 'ink'))
   })
 
-  test('Flow page title is 22 px / 600 with its summary on the title row', async ({ page }) => {
+  test('Flow page title is 22 px / 600 with its tags on the title row', async ({ page }) => {
     const graph = reallocationFlow()
     await setupMockApi(page, { useDefaults: false })
     await serveFlow(page, graph, {})
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(`/flows/${encodeURIComponent(graph.root_id)}`)
     await expectTitleStyle(page)
-    await expectSummaryOnTitleRow(
-      page,
-      page.getByRole('heading', { level: 1 }).locator('xpath=following-sibling::p'),
-    )
+    await expectSummaryOnTitleRow(page, page.getByTestId('flow-tags'))
   })
 
   test('Worker page title is 22 px / 600 and set in mono', async ({ page }) => {

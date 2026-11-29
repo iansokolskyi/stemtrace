@@ -9,20 +9,9 @@ export const KIND_WORD: Record<AnomalyKind, string> = {
   no_workers_online: 'No workers online',
 }
 
-const KIND_HEADING: Record<AnomalyKind, string> = {
-  stuck: 'Stuck: running far longer than usual',
-  interrupted: 'Interrupted: the worker went away mid-task',
-  unregistered: 'Unregistered: no worker knows this task',
-  no_workers_online: 'No workers online: nothing can run the waiting tasks',
-}
-
-/**
- * The callout heading of an anomaly, as the prototype words it. "Longer than usual" needs a
- * usual: with no p95 (too few runs) the limit is a default, so the heading names the limit.
- */
+/** The callout heading of an anomaly: its kind word; the sentence under it says why (R8). */
 export function kindHeading(anomaly: Anomaly): string {
-  if (anomaly.kind === 'stuck' && anomaly.p95_ms === null) return 'Stuck: running past its limit'
-  return KIND_HEADING[anomaly.kind]
+  return KIND_WORD[anomaly.kind]
 }
 
 const STOPPED: Record<AnomalyEvidence, string> = {
@@ -30,6 +19,44 @@ const STOPPED: Record<AnomalyEvidence, string> = {
   worker_terminating: 'was terminated',
   worker_restarted: 'restarted',
   cancelled_retry: 'stopped and cancelled the task',
+}
+
+/** What stopped the worker, as a value for a labelled fact. */
+const CAUSE: Record<AnomalyEvidence, string> = {
+  worker_shutdown: 'Shut down',
+  worker_terminating: 'Terminated',
+  worker_restarted: 'Restarted',
+  cancelled_retry: 'Cancelled',
+}
+
+/** One labelled value of an anomaly row (`Running` `2h 10m`). */
+export interface AnomalyFact {
+  label: string
+  value: string
+}
+
+/** Why the item is flagged as labelled values, for the rows of a list (the callout has `explain`). */
+export function anomalyFacts(anomaly: Anomaly): AnomalyFact[] {
+  const host = anomaly.hostname ? shortHost(anomaly.hostname) : null
+  const facts: AnomalyFact[] = []
+  switch (anomaly.kind) {
+    case 'stuck':
+      facts.push({ label: 'Running', value: formatSpan(anomaly.elapsed_ms) })
+      facts.push({ label: 'Limit', value: formatSpan(anomaly.threshold_ms) })
+      break
+    case 'interrupted':
+      if (anomaly.evidence) facts.push({ label: 'Cause', value: CAUSE[anomaly.evidence] })
+      break
+    case 'unregistered':
+      facts.push({ label: 'Pending', value: tasks(anomaly.task_count) })
+      if (anomaly.similar_name) facts.push({ label: 'Renamed from', value: anomaly.similar_name })
+      break
+    case 'no_workers_online':
+      facts.push({ label: 'Waiting', value: tasks(anomaly.task_count) })
+      break
+  }
+  if (host) facts.unshift({ label: 'Worker', value: host })
+  return facts
 }
 
 const tasks = (count: number): string => `${count} ${count === 1 ? 'task' : 'tasks'}`
@@ -52,7 +79,7 @@ export function explain(anomaly: Anomaly): string {
       return `${host ?? 'The worker'} ${verb} while this task was running; no result seen since.`
     }
     case 'unregistered': {
-      const base = `${tasks(anomaly.task_count)} PENDING; no online worker registers this name`
+      const base = `${tasks(anomaly.task_count)} pending; no online worker registers this name`
       return anomaly.similar_name ? `${base} (renamed from ${anomaly.similar_name}?).` : `${base}.`
     }
     case 'no_workers_online':
@@ -60,10 +87,12 @@ export function explain(anomaly: Anomaly): string {
   }
 }
 
-/** `11:20 UTC, 38m ago`: the start of the item in UTC, so a report reads the same everywhere. */
-export function sinceText(since: string): string {
-  const clock = new Date(since).toISOString().slice(11, 16)
-  return `${clock} UTC, ${formatAgo(since)}`
+/** `38m ago`: the item's age, muted beside it; the start in UTC is its tooltip (`sinceTitle`). */
+export const sinceAge = (since: string): string => formatAgo(since)
+
+/** `Since 11:20 UTC`: the start of the item in UTC, so a report reads the same everywhere. */
+export function sinceTitle(since: string, lead = 'Since'): string {
+  return `${lead} ${new Date(since).toISOString().slice(11, 16)} UTC`
 }
 
 /** Shared look of the anomaly links, the same as the task page's quiet buttons. */

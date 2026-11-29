@@ -57,9 +57,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto('/flows/nope')
 
       // A 404 is not retried
-      const gone = page.getByText(
-        'This flow is no longer stored. It may have left the retention window.',
-      )
+      const gone = page.getByText('This flow is no longer stored.')
       await expect(gone).toBeVisible()
       await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0)
       await expect(gone).not.toContainText(/graph/i)

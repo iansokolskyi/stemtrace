@@ -85,7 +85,7 @@ function FailureRate({
   const window = WINDOW_WORDS[range]
   return (
     <span
-      title={`Failure rate${window ? `, ${window}` : ''}`}
+      title={window ? `Failure rate in ${window}` : 'Failure rate'}
       className={
         rate > HIGH_FAILURE_RATE
           ? 'flex-none text-meta font-medium text-failure-t'

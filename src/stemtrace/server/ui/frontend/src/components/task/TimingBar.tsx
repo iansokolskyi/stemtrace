@@ -39,19 +39,13 @@ export function TimingBar({
   // the sum over every run is the API's `total_runtime_ms`.
   const ranMoreThanOnce =
     typeof totalRuntimeMs === 'number' && (retries > 0 || (hasRuntime && totalRuntimeMs > runtime))
-  const label = [
-    hasWait && `Queue wait ${formatSpan(wait)}`,
-    hasRuntime && `last run ${formatSpan(runtime)}`,
-  ]
-    .filter(Boolean)
-    .join(', ')
 
   return (
     <Panel title="Timing">
       <div className="px-4 pt-2 pb-3.5">
         <div
-          role="img"
-          aria-label={label}
+          data-testid="timing-bar"
+          aria-hidden="true"
           className="flex h-[22px] items-center rounded-[3px] bg-raised"
         >
           {hasWait && (

@@ -125,7 +125,7 @@ test.describe('Timeline rows', () => {
     await expect(row(page, 'm0')).not.toHaveAttribute('aria-label', /critical/)
     await expect(row(page, 'g')).toHaveAttribute(
       'aria-label',
-      /^\+17 more: .*, on the critical path$/,
+      /^\+17 more, .*, on the critical path$/,
     )
     await expect(row(page, 'g')).toHaveAttribute('data-critical', 'true')
     await expect(row(page, 'cb').getByText('critical', { exact: true })).toBeVisible()

@@ -19,8 +19,7 @@ export function LiveStatus(): ReactElement {
         className={`flex cursor-help items-center gap-1.5 text-small font-medium ${TONE[tone].text}`}
       >
         <Icon name={TONE[tone].icon} size={12} />
-        <b className="font-medium">{label}</b>{' '}
-        {label === 'Live' && <span className="font-normal text-muted">streaming events</span>}
+        <b className="font-medium">{label}</b>
       </span>
     </Tooltip>
   )

@@ -49,26 +49,22 @@ const panelOf = (page: Page): Locator => page.getByTestId('triage-panel')
 test.describe('Worker cell pool line and meter', () => {
   test.skip(isRealMode, 'Mock-only test')
 
-  test('a prefork pool with active slots reads "3 of 8 slots active" and a 37.5% bar', async ({
-    page,
-  }) => {
+  test('a prefork pool with active slots reads "prefork 3/8" and a 37.5% bar', async ({ page }) => {
     await openOverview(page, [
       worker({ hostname: 'web-1', pool: 'prefork', concurrency: 8, active: 3 }),
     ])
     const web = cell(page, 'web-1')
-    await expect(poolLine(web)).toHaveText('prefork pool, 3 of 8 slots active')
+    await expect(poolLine(web)).toHaveText('prefork 3/8')
     await expect(fillOf(web)).toHaveAttribute('style', /width:\s*37\.5%/)
     await expect(meterOf(web)).toHaveCSS('height', '6px')
   })
 
-  test('the threads pool and an idle worker read "0 of 4 slots active" with an empty bar', async ({
-    page,
-  }) => {
+  test('an idle threads pool shows its name, no zero count and an empty bar', async ({ page }) => {
     await openOverview(page, [
       worker({ hostname: 'web-1', pool: 'threads', concurrency: 4, active: 0 }),
     ])
     const web = cell(page, 'web-1')
-    await expect(poolLine(web)).toHaveText('threads pool, 0 of 4 slots active')
+    await expect(poolLine(web)).toHaveText('threads')
     await expect(fillOf(web)).toHaveAttribute('style', /width:\s*0%/)
     await expect(web).not.toContainText('seen')
   })
@@ -78,19 +74,19 @@ test.describe('Worker cell pool line and meter', () => {
       worker({ hostname: 'web-1', pool: 'prefork', concurrency: 8, active: 9 }),
     ])
     const web = cell(page, 'web-1')
-    await expect(poolLine(web)).toHaveText('prefork pool, 9 active, 8 slots')
+    await expect(poolLine(web)).toHaveText('prefork 9/8')
     await expect(fillOf(web)).toHaveAttribute('style', /width:\s*100%/)
   })
 
   for (const active of [null, undefined]) {
-    test(`without active (${active}) the line reads "prefork pool, 8 slots" and has no bar`, async ({
+    test(`without active (${active}) the line reads "prefork 8 slots" and has no bar`, async ({
       page,
     }) => {
       await openOverview(page, [
         worker({ hostname: 'web-1', pool: 'prefork', concurrency: 8, active }),
       ])
       const web = cell(page, 'web-1')
-      await expect(poolLine(web)).toHaveText('prefork pool, 8 slots')
+      await expect(poolLine(web)).toHaveText('prefork 8 slots')
       await expect(meterOf(web)).toHaveCount(0)
     })
   }
@@ -102,14 +98,14 @@ test.describe('Worker cell pool line and meter', () => {
       worker({ hostname: 'web-1', pool: 'prefork', concurrency: null, active: 3 }),
     ])
     const web = cell(page, 'web-1')
-    await expect(poolLine(web)).toHaveText('prefork pool, 3 active')
+    await expect(poolLine(web)).toHaveText('prefork 3 active')
     await expect(meterOf(web)).toHaveCount(0)
   })
 
   test('a pool the server cannot name still shows its slots', async ({ page }) => {
     await openOverview(page, [worker({ hostname: 'web-1', pool: null, concurrency: 8, active: 3 })])
     const web = cell(page, 'web-1')
-    await expect(poolLine(web)).toHaveText('3 of 8 slots active')
+    await expect(poolLine(web)).toHaveText('3/8')
     await expect(fillOf(web)).toHaveAttribute('style', /width:\s*37\.5%/)
   })
 
@@ -126,7 +122,7 @@ test.describe('Worker cell pool line and meter', () => {
     ])
     const web = cell(page, 'web-1')
     await expect(web).toContainText('Offline')
-    await expect(poolLine(web)).toHaveText('prefork pool, 8 slots')
+    await expect(poolLine(web)).toHaveText('prefork 8 slots')
     await expect(meterOf(web)).toHaveCount(0)
   })
 
@@ -139,13 +135,13 @@ test.describe('Worker cell pool line and meter', () => {
     ['pool, slots and active 0', { pool: 'prefork', concurrency: 8, active: 0 }],
   ]
   for (const [name, fields] of counted) {
-    test(`with a live count (${name}) the pool line replaces the registered tasks line`, async ({
+    test(`with a live count (${name}) the pool line replaces the registered tasks and seen line`, async ({
       page,
     }) => {
       await openOverview(page, [worker({ hostname: 'web-1', ...fields })])
       const web = cell(page, 'web-1')
       await expect(poolLine(web)).toBeVisible()
-      await expect(web).not.toContainText('registered tasks')
+      await expect(web.getByTestId('seen-line')).toHaveCount(0)
     })
   }
 
@@ -161,8 +157,9 @@ test.describe('Worker cell pool line and meter', () => {
     }) => {
       await openOverview(page, [worker({ hostname: 'web-1', ...fields })])
       const web = cell(page, 'web-1')
-      const seen = web.getByText('1 registered tasks, seen')
-      await expect(seen).toBeVisible()
+      const seen = web.getByTestId('seen-line')
+      // The count is a tag and the age a separate element
+      await expect(seen.locator('> *')).toHaveText(['1 task', /ago$/])
       await expect(poolLine(web)).toBeVisible()
       await expect(meterOf(web)).toHaveCount(0)
       const seenBox = await seen.boundingBox()
@@ -178,7 +175,7 @@ test.describe('Worker cell pool line and meter', () => {
       worker({ hostname: 'web-1', pool: null, concurrency: null, active: null }),
     ])
     const web = cell(page, 'web-1')
-    await expect(web).toContainText('1 registered tasks')
+    await expect(web.getByTestId('seen-line')).toContainText('1 task')
     await expect(poolLine(web)).toHaveCount(0)
     await expect(meterOf(web)).toHaveCount(0)
     await expect(web).not.toContainText('–')
@@ -187,7 +184,7 @@ test.describe('Worker cell pool line and meter', () => {
   test('an older server without any of the fields shows the cell as before', async ({ page }) => {
     await openOverview(page, [worker({ hostname: 'web-1' })])
     const web = cell(page, 'web-1')
-    await expect(web).toContainText('1 registered tasks')
+    await expect(web.getByTestId('seen-line')).toContainText('1 task')
     await expect(poolLine(web)).toHaveCount(0)
     await expect(meterOf(web)).toHaveCount(0)
     await expect(web).not.toContainText(/–|undefined|NaN|null/)
@@ -201,7 +198,7 @@ test.describe('Worker cell pool line and meter', () => {
     await expect(poolLine(web)).toHaveCount(0)
     await expect(meterOf(web)).toHaveCount(0)
     // An inspect-off server sends this for every live row: the card must not go empty
-    await expect(web).toContainText('1 registered tasks, seen')
+    await expect(web.getByTestId('seen-line').locator('> *')).toHaveText(['1 task', /ago$/])
   })
 
   test('a host with a stopped old pid and a live new one shows the live pid', async ({ page }) => {
@@ -217,7 +214,7 @@ test.describe('Worker cell pool line and meter', () => {
       }),
       worker({ hostname: 'web-1', pid: 2, pool: 'prefork', concurrency: 8, active: 5 }),
     ])
-    await expect(poolLine(cell(page, 'web-1'))).toHaveText('prefork pool, 5 of 8 slots active')
+    await expect(poolLine(cell(page, 'web-1'))).toHaveText('prefork 5/8')
   })
 
   test('a poll that brings a new count moves the text and the bar', async ({ page }) => {
@@ -225,10 +222,10 @@ test.describe('Worker cell pool line and meter', () => {
     const api = await openOverview(page, [
       worker({ hostname: 'web-1', pool: 'prefork', concurrency: 8, active: 2 }),
     ])
-    await expect(poolLine(cell(page, 'web-1'))).toHaveText('prefork pool, 2 of 8 slots active')
+    await expect(poolLine(cell(page, 'web-1'))).toHaveText('prefork 2/8')
     api.setWorkers([worker({ hostname: 'web-1', pool: 'prefork', concurrency: 8, active: 4 })])
     await page.clock.runFor(16_000)
-    await expect(poolLine(cell(page, 'web-1'))).toHaveText('prefork pool, 4 of 8 slots active')
+    await expect(poolLine(cell(page, 'web-1'))).toHaveText('prefork 4/8')
     await expect(fillOf(cell(page, 'web-1'))).toHaveAttribute('style', /width:\s*50%/)
   })
 
@@ -247,9 +244,7 @@ test.describe('Workers panel rows', () => {
   const row = (page: Page, host: string): Locator =>
     panelOf(page).getByRole('listitem').filter({ hasText: host })
 
-  test('a live row reads "N of M slots", and rows without the numbers show nothing', async ({
-    page,
-  }) => {
+  test('a live row reads "N/M", and rows without the numbers show nothing', async ({ page }) => {
     await openOverview(
       page,
       [
@@ -268,7 +263,7 @@ test.describe('Workers panel rows', () => {
       ],
       '/?panel=worker%3Aall',
     )
-    await expect(row(page, 'alpha').getByTestId('slot-count')).toHaveText('3 of 8 slots')
+    await expect(row(page, 'alpha').getByTestId('slot-count')).toHaveText('3/8')
     for (const host of ['bravo', 'charlie', 'delta', 'echo']) {
       await expect(row(page, host).getByTestId('slot-count')).toHaveCount(0)
       await expect(row(page, host)).not.toContainText(/slots|–/)
@@ -281,6 +276,6 @@ test.describe('Workers panel rows', () => {
       [worker({ hostname: 'celery@alpha', pool: 'prefork', concurrency: 8, active: 9 })],
       '/?panel=worker%3Aall',
     )
-    await expect(row(page, 'alpha').getByTestId('slot-count')).toHaveText('9 active, 8 slots')
+    await expect(row(page, 'alpha').getByTestId('slot-count')).toHaveText('9/8')
   })
 })

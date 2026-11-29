@@ -1,5 +1,5 @@
 import type { GraphNode, RegisteredTask, TaskDetailResponse, Worker } from '@/api/client'
-import { flowSummary, flowTitle } from '@/components/flows/flowSummary'
+import { flowTags, flowTitle } from '@/components/flows/flowSummary'
 import { STATUS_LOOK } from '@/components/registry/registry'
 import { stateLook } from '@/components/StatusChip'
 import { hostsOf } from '@/components/workers/workers'
@@ -17,8 +17,8 @@ export interface PaletteItem {
   /** The task ID, task name, flow root ID or hostname the item opens. */
   id: string
   label: string
-  /** Second line of the row: always says the state in words. */
-  desc: string
+  /** Facts shown beside the label as separate elements; a task and a name say their state in words. */
+  desc: string[]
 }
 
 /** What the palette searches, as loaded; any part may be missing. */
@@ -44,7 +44,7 @@ const flowItem = (flow: GraphNode): PaletteItem => ({
   group: 'Flows',
   id: flow.task_id,
   label: flowTitle(flow.name),
-  desc: flowSummary(flow.flow) || flowTitle(flow.name),
+  desc: flowTags(flow.flow).map((tag) => tag.text),
 })
 
 const workerItem = (hostname: string, status: Worker['status']): PaletteItem => ({
@@ -53,7 +53,7 @@ const workerItem = (hostname: string, status: Worker['status']): PaletteItem => 
   group: 'Workers',
   id: hostname,
   label: hostname,
-  desc: status === 'online' ? 'Online' : 'Offline',
+  desc: [status === 'online' ? 'Online' : 'Offline'],
 })
 
 /** The best `limit` of `list` by fuzzy score of `text`; items that do not match are dropped. */
@@ -86,7 +86,7 @@ export function paletteItems(query: string, sources: PaletteSources): PaletteIte
       group: 'Task IDs',
       id: task.task_id,
       label: task.task_id,
-      desc: `${task.name.slice(task.name.lastIndexOf('.') + 1)}, ${stateLook(task.state).word}`,
+      desc: [task.name.slice(task.name.lastIndexOf('.') + 1), stateLook(task.state).word],
     })
   }
   for (const entry of best(names, q, (n) => n.name, LIMITS.names)) {
@@ -96,7 +96,7 @@ export function paletteItems(query: string, sources: PaletteSources): PaletteIte
       group: 'Task names',
       id: entry.name,
       label: entry.name,
-      desc: [entry.task_group, STATUS_LOOK[entry.status].word].filter(Boolean).join(', '),
+      desc: [entry.task_group, STATUS_LOOK[entry.status].word].filter(Boolean) as string[],
     })
   }
   items.push(...best(flows, q, (f) => flowTitle(f.name), LIMITS.flows).map(flowItem))

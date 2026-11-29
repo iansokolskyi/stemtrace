@@ -201,7 +201,7 @@ export function Gantt({
                 labelW={labelW}
                 x={x}
                 node={nodes[row.id]}
-                label={rowLabel(row, detailOf(row, layout), nodes, placed, shortNames)}
+                label={rowLabel(row, nodes, placed, shortNames)}
                 mono={rowMono(row, placed)}
                 detail={detailOf(row, layout)}
                 selected={row.kind !== 'more' && selectedId === row.id}
@@ -243,12 +243,11 @@ function rowMono(row: TimelineRow, placed: Map<string, { sharedTask: boolean }>)
 /** A task's row text: its short name, or the start of its ID when it is the shared task. */
 function rowLabel(
   row: TimelineRow,
-  detail: string,
   nodes: Record<string, GraphNode>,
   placed: Map<string, { sharedTask: boolean }>,
   shortNames: Map<string, string>,
 ): string {
-  if (row.kind === 'more') return `+${row.hidden} more: ${detail}`
+  if (row.kind === 'more') return `+${row.hidden} more`
   if (row.kind === 'notRun') return 'Callback'
   const node = nodes[row.id]
   if (!node) return row.id
@@ -305,7 +304,7 @@ function GanttRow({
   const critical = row.critical
   const named =
     row.kind === 'more'
-      ? `+${row.hidden} more: ${detail}. Click to expand.`
+      ? `+${row.hidden} more, ${detail}`
       : row.kind === 'notRun'
         ? `Callback not run, ${detail}`
         : [

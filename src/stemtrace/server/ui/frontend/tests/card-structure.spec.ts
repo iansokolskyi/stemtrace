@@ -127,7 +127,7 @@ test.describe('H1: a card with one list has no sub-heading', () => {
     await expect(wrong(page).getByRole('heading', { level: 2 })).toHaveText('What’s wrong')
     await expect(wrong(page).getByRole('heading', { level: 3 })).toHaveCount(0)
     await expect(page.getByTestId('failures-count')).toHaveCount(0)
-    await expect(wrong(page).getByRole('table', { name: 'Failures by exception' })).toBeVisible()
+    await expect(wrong(page).getByRole('table', { name: 'Failures' })).toBeVisible()
   })
 
   test('failures and anomalies: each list gets a sub-heading with a muted count beside it', async ({
@@ -181,7 +181,7 @@ test.describe('H1: the structure is chosen once, on load', () => {
 
   test('anomalies arriving after the failures do not move the failures table', async ({ page }) => {
     await openWithSlowAnomalies(page)
-    const table = wrong(page).getByRole('table', { name: 'Failures by exception' })
+    const table = wrong(page).getByRole('table', { name: 'Failures' })
     const offset = async (): Promise<number> => {
       const [t, card] = await Promise.all([table.boundingBox(), wrong(page).boundingBox()])
       return (t?.y ?? Number.NaN) - (card?.y ?? Number.NaN)
@@ -194,12 +194,12 @@ test.describe('H1: the structure is chosen once, on load', () => {
 })
 
 test.describe('H5: the Overview failures table', () => {
-  test('has Exception, Task, Count and Last seen, with no First seen', async ({ page }) => {
+  test('has Exception, Task, Runs and Last seen, with no First seen', async ({ page }) => {
     await openOverview(page)
     expect(await headers(wrong(page).getByRole('table'))).toEqual([
       'Exception',
       'Task',
-      'Count',
+      'Runs',
       'Last seen',
     ])
   })
@@ -327,8 +327,10 @@ test.describe('D3: the Anomalies tile has no filler line', () => {
   }) => {
     await openOverview(page, { anomalies: true })
     const tile = page.getByTestId('kpi-tiles').getByRole('button', { name: /Anomalies/ })
-    await expect(tile).toContainText('1 stuck, 1 unregistered')
-    await expect(tile).not.toContainText('stuck, interrupted, unregistered')
+    // One tag per kind that has items, and no fixed list of kinds
+    await expect(tile.getByText('1 stuck', { exact: true })).toBeVisible()
+    await expect(tile.getByText('1 unregistered', { exact: true })).toBeVisible()
+    await expect(tile).not.toContainText('interrupted')
   })
 
   test('with none it says None and nothing else', async ({ page }) => {

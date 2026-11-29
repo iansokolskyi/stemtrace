@@ -170,7 +170,7 @@ test.describe('Sidebar', () => {
     await page.goto('/flows')
     const nav = sidebar(page)
     await expect(nav.getByRole('link', { name: /Workers/ })).toContainText('1 offline')
-    await expect(nav.getByRole('link', { name: /Registry/ })).toContainText('1 not registered')
+    await expect(nav.getByRole('link', { name: /Registry/ })).toContainText('1 unregistered')
     expect(badgeRequests).toContain('/api/workers?refresh=false')
     expect(badgeRequests).toContain('/api/tasks/registry?refresh=false')
     expect(badgeRequests.filter((r) => !r.includes('refresh=false'))).toEqual([])
@@ -185,7 +185,7 @@ test.describe('Sidebar', () => {
       const colours = async (link: RegExp, token: string) =>
         nav
           .getByRole('link', { name: link })
-          .locator('span', { hasText: /offline|not registered/ })
+          .getByTestId('nav-badge')
           .evaluate((badge, name) => {
             // Resolve the token through a probe so both sides are rgb() strings
             const probe = document.createElement('div')
@@ -228,7 +228,7 @@ test.describe('Sidebar', () => {
     await setupMockApi(page)
     await page.goto('/executions')
     const status = page.getByTestId('live-status')
-    await expect(status).toHaveText('Live streaming events')
+    await expect(status).toHaveText('Live')
     expect(await status.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
   })
 
@@ -434,7 +434,7 @@ test.describe('Live connection', () => {
     await page.clock.install()
 
     await page.goto('/')
-    await expect(page.getByTestId('live-status')).toHaveText('Live streaming events')
+    await expect(page.getByTestId('live-status')).toHaveText('Live')
     // StrictMode (dev) mounts twice: the first mount's socket is dropped. Wait
     // until its close event has reached the page, where a stale handler would
     // report "disconnected" and schedule a reconnect.
@@ -446,6 +446,6 @@ test.describe('Live connection', () => {
 
     expect(logs.filter((line) => line.includes('[WebSocket] Disconnected'))).toEqual([])
     expect(sockets).toHaveLength(2)
-    await expect(page.getByTestId('live-status')).toHaveText('Live streaming events')
+    await expect(page.getByTestId('live-status')).toHaveText('Live')
   })
 })

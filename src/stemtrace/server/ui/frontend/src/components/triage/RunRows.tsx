@@ -6,6 +6,7 @@ import { OUTCOME_STATES } from '@/components/overview/model'
 import { PageStale } from '@/components/PageStale'
 import { StatusChip } from '@/components/StatusChip'
 import { TableSkeleton } from '@/components/TableSkeleton'
+import { Meta, Tag } from '@/components/Tag'
 import { TaskName } from '@/components/TaskName'
 import { useViewState } from '@/hooks/useViewState'
 import { formatAgo, formatCount, formatSpan, shortHost } from '@/utils/format'
@@ -55,15 +56,21 @@ function RunRow({ run, sort }: { run: ExecutionRow; sort?: RunSort }): ReactElem
         >
           <TaskName name={run.name} />
         </button>
-        <div className="truncate text-meta text-muted">
-          <span className="font-mono">{run.task_id.slice(0, 8)}</span>
-          {run.task_group ? ` in ${run.task_group}` : ''}
-          {run.hostname ? ` on ${shortHost(run.hostname)}` : ''}
-        </div>
+        <Meta className="text-meta">
+          <span className="font-mono" title="Task ID">
+            {run.task_id.slice(0, 8)}
+          </span>
+          {run.task_group && <span title="Group">{run.task_group}</span>}
+          {run.hostname && <span title="Worker">{shortHost(run.hostname)}</span>}
+        </Meta>
         {sort && !isCounted(run, sort) && (
-          <div data-testid="panel-run-uncounted" className="text-meta text-muted italic">
-            Not counted in the {TILE_NAME[sort]} tile
-          </div>
+          <Tag
+            testId="panel-run-uncounted"
+            title={`Not counted in the ${TILE_NAME[sort]} tile`}
+            className="mt-1"
+          >
+            Not counted
+          </Tag>
         )}
       </td>
       <td className="px-2.5 py-1.5 text-right text-small whitespace-nowrap tabular-nums">
@@ -108,7 +115,7 @@ export function RunRows({ filters, initial = PAGE, enabled = true }: RunRowsProp
     return (
       <>
         <PageStale views={[state]} className="mb-2" />
-        <p className="m-0 py-4 text-center text-small text-muted">No runs match.</p>
+        <p className="m-0 py-4 text-center text-small text-muted">No runs match</p>
       </>
     )
   }
@@ -144,21 +151,26 @@ export function RunRows({ filters, initial = PAGE, enabled = true }: RunRowsProp
         </table>
       </div>
       {data.total > data.tasks.length && capped && (
-        <p className="m-0 mt-2 text-small text-muted">
-          Showing the first {formatCount(data.tasks.length)} of {formatCount(data.total)} runs.
+        <p data-testid="runs-capped" className="m-0 mt-2 text-small text-muted tabular-nums">
+          {formatCount(data.tasks.length)} of {formatCount(data.total)}
         </p>
       )}
       {data.total > data.tasks.length && !capped && (
-        <button
-          type="button"
-          onClick={() =>
-            setView((now) => ({ ...now, more: Math.min(MAX_MORE, (now.more ?? 0) + 1) }))
-          }
-          className="mt-2 inline-flex h-[30px] items-center rounded-[3px] bg-raised px-3 text-small font-medium hover:bg-press"
-        >
-          Show {Math.min(PAGE, data.total - data.tasks.length, MAX_LIMIT - data.tasks.length)} more
-          of {formatCount(data.total)}
-        </button>
+        <div className="mt-2 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() =>
+              setView((now) => ({ ...now, more: Math.min(MAX_MORE, (now.more ?? 0) + 1) }))
+            }
+            className="inline-flex h-[30px] items-center rounded-[3px] bg-raised px-3 text-small font-medium hover:bg-press"
+          >
+            Show {Math.min(PAGE, data.total - data.tasks.length, MAX_LIMIT - data.tasks.length)}{' '}
+            more
+          </button>
+          <span data-testid="runs-shown" className="text-small text-muted tabular-nums">
+            {formatCount(data.tasks.length)} of {formatCount(data.total)}
+          </span>
+        </div>
       )}
       {state.loadMoreFailed && (
         <MoreFailed error={state.error} retry={state.retry} busy={state.retrying} />

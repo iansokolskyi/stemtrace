@@ -94,15 +94,10 @@ test.describe('Workers page', () => {
     expect(reads.filter((search) => search === '')).toHaveLength(2)
   })
 
-  test('shows the heading and how many workers are online', async ({ page }) => {
+  test('shows the heading and no count of online workers', async ({ page }) => {
     await loadWorkersPage(page, () => page.goto('/workers'))
     await expect(page.getByRole('heading', { name: 'Workers', level: 1 })).toBeVisible()
-    if (isRealMode) {
-      await expect(page.getByText(/^\d+ of \d+ online$/)).toBeVisible()
-      return
-    }
-    // Defaults: worker-1 online, worker-2 offline
-    await expect(page.getByText('1 of 2 online')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 }).locator('xpath=..')).toHaveText('Workers')
   })
 
   test('lists one row per worker with host, status, registered tasks, started and last seen', async ({
@@ -129,7 +124,7 @@ test.describe('Workers page', () => {
       // Real Docker mode: at least one worker row from the backend, never the empty state
       await expect(table(page).getByRole('row')).not.toHaveCount(1)
       await expect(page.getByTestId('worker-status').first()).toBeVisible()
-      await expect(page.getByText('No workers registered')).toHaveCount(0)
+      await expect(page.getByText('No workers')).toHaveCount(0)
       return
     }
 
@@ -287,7 +282,6 @@ test.describe('Workers page', () => {
             'data-status',
             status,
           )
-          await expect(page.getByText(`${up ? 2 : 1} of 2 online`)).toBeVisible()
           const badge = page
             .getByRole('navigation', { name: 'Sections' })
             .getByRole('link', { name: /Workers/ })
@@ -310,8 +304,7 @@ test.describe('Workers page', () => {
     test.skip(isRealMode, 'Mock-only test')
     mockApi?.clearWorkers()
     await loadWorkersPage(page, () => page.goto('/workers'))
-    await expect(page.getByText('No workers registered')).toBeVisible()
-    await expect(page.getByText('0 of 0 online')).toHaveCount(0)
+    await expect(page.getByText('No workers')).toBeVisible()
     await expect(table(page)).toHaveCount(0)
   })
 

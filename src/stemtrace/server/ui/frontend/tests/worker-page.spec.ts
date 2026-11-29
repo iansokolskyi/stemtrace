@@ -110,7 +110,7 @@ test.describe('Worker page', () => {
   test('lists the registered tasks, each opening Executions for that task', async ({ page }) => {
     await openWorker(page)
     const tasks = panel(page, 'Registered tasks')
-    await expect(tasks.getByText('2 tasks')).toBeVisible()
+    await expect(tasks.getByText('2', { exact: true })).toBeVisible()
     const billing = tasks.getByRole('link', { name: 'app.billing.send' })
     await expect(billing).toHaveAttribute('href', /\/executions\?.*name_exact=app\.billing\.send/)
     await billing.click()
@@ -141,7 +141,7 @@ test.describe('Worker page', () => {
   test('a worker with no registered tasks has no empty table', async ({ page }) => {
     api.setWorkers([worker({ registered_tasks: [] })])
     await openWorker(page)
-    await expect(panel(page, 'Registered tasks').getByText('No registered tasks')).toBeVisible()
+    await expect(panel(page, 'Registered tasks').getByText('No tasks')).toBeVisible()
     await expect(panel(page, 'Registered tasks').getByRole('table')).toHaveCount(0)
   })
 
@@ -215,9 +215,7 @@ test.describe('Worker page', () => {
 
   test('no runs says so', async ({ page }) => {
     await openWorker(page)
-    await expect(
-      panel(page, 'Recent executions').getByText('No executions from this worker'),
-    ).toBeVisible()
+    await expect(panel(page, 'Recent executions').getByText('No executions')).toBeVisible()
   })
 
   test('details show the pid, when it started and when it was last seen, and nothing else', async ({

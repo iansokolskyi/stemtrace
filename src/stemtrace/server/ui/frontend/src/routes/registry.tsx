@@ -7,8 +7,9 @@ import { LoadFailure } from '@/components/Notice'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStale } from '@/components/PageStale'
 import { RegistryStatus } from '@/components/registry/RegistryStatus'
-import { matchesQuery, noteOf } from '@/components/registry/registry'
+import { matchesQuery, registeringWorkers } from '@/components/registry/registry'
 import { TableSkeleton } from '@/components/TableSkeleton'
+import { Tag, Tags } from '@/components/Tag'
 import { TaskName } from '@/components/TaskName'
 import { NUM, TD, TH } from '@/components/workers/workers'
 import { useCarriedRange } from '@/hooks/useCarriedRange'
@@ -55,14 +56,7 @@ function RegistryPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Registry"
-        summary={
-          (data &&
-            `${formatCount(tasks.length)} task ${tasks.length === 1 ? 'name' : 'names'} known to workers or seen on the broker`) ||
-          null
-        }
-      />
+      <PageHeader title="Registry" />
 
       {tasks.length > 0 && (
         <div className="relative max-w-[360px]">
@@ -94,8 +88,8 @@ function RegistryPage() {
         <LoadFailure what="the task registry" view={view} />
       ) : tasks.length === 0 ? (
         <div className="rounded-lg bg-surface px-4 py-10 text-center text-small text-muted">
-          <p className="m-0">No tasks discovered yet</p>
-          <p className="m-0 mt-1">Run some Celery tasks to see them appear here.</p>
+          <p className="m-0">No tasks</p>
+          <p className="m-0 mt-1">Run a Celery task to see it here.</p>
         </div>
       ) : shown.length === 0 ? (
         <p className="rounded-lg bg-surface px-4 py-10 text-center text-small text-muted">
@@ -117,8 +111,8 @@ function RegistryPage() {
                 <th scope="col" className={TH}>
                   Status
                 </th>
-                <th scope="col" className={clsx(TH, NUM)}>
-                  Runs (6 h)
+                <th scope="col" title="Last 6 hours" className={clsx(TH, NUM)}>
+                  Runs
                 </th>
                 <th scope="col" className={clsx(TH, NUM)}>
                   Fail %
@@ -137,7 +131,7 @@ function RegistryPage() {
             <tbody>
               {shown.map((task) => {
                 const problem = task.status === 'not_registered'
-                const note = noteOf(task)
+                const workers = registeringWorkers(task)
                 // A loaded answer with no row for a name means it has no records, so no runs
                 const row = statsByName.get(task.name)
                 const runs = statsKnown ? (row?.runs ?? 0) : null
@@ -160,13 +154,15 @@ function RegistryPage() {
                       >
                         <TaskName name={task.name} />
                       </Link>
-                      {note && (
-                        <p
-                          data-testid="registry-note"
-                          className="m-0 mt-0.5 max-w-[420px] text-small text-muted"
-                        >
-                          {note}
-                        </p>
+                      {workers && (
+                        <Tags testId="registry-note" className="mt-1 max-w-[420px]">
+                          {workers.hosts.map((host) => (
+                            <Tag key={host} title="Registers this task">
+                              {host}
+                            </Tag>
+                          ))}
+                          {workers.more > 0 && <Tag>+{workers.more} more</Tag>}
+                        </Tags>
                       )}
                     </td>
                     {showGroup && <td className={TD}>{task.task_group}</td>}

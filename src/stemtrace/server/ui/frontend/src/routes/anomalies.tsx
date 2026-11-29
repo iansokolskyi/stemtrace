@@ -3,8 +3,9 @@ import type { ReactElement } from 'react'
 import { type Anomaly, anomalyTotal, useAnomalies, useFleetAnomaly } from '@/api/anomalies'
 import { AnomalyActions } from '@/components/anomalies/AnomalyActions'
 import { AnomalyCallout } from '@/components/anomalies/AnomalyCallout'
+import { AnomalyFacts } from '@/components/anomalies/AnomalyFacts'
 import { AnomalyFlag } from '@/components/anomalies/AnomalyFlag'
-import { explain, sinceText } from '@/components/anomalies/anomalies'
+import { sinceAge, sinceTitle } from '@/components/anomalies/anomalies'
 import { Icon } from '@/components/Icon'
 import { LoadFailure } from '@/components/Notice'
 import { PageHeader } from '@/components/PageHeader'
@@ -46,7 +47,7 @@ function AnomaliesPage(): ReactElement {
   const fleetView = useViewState(fleetQuery, 'anomalies/fleet')
   // A fleet query nobody asks for has nothing to refresh, so its old error must not show
   const views = fleetAsked ? [view, fleetView] : [view]
-  // "All clear" and the counts say the answer is current: not while a refresh has failed
+  // "No anomalies" and the counts say the answer is current: not while a refresh has failed
   const fresh = !views.some((v) => v.stale)
   const fleet = inList ?? fleetQuery.data?.anomalies[0]
   const items = data?.anomalies.filter((a) => a.kind !== 'no_workers_online') ?? []
@@ -54,13 +55,7 @@ function AnomaliesPage(): ReactElement {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Anomalies"
-        summary={
-          (data && fresh && `${total} active: tasks that are stuck, interrupted or unregistered`) ||
-          null
-        }
-      />
+      <PageHeader title="Anomalies" />
 
       <PageStale views={views} className="" />
       {view.phase === 'error' && <LoadFailure what="anomalies" view={view} />}
@@ -73,7 +68,7 @@ function AnomaliesPage(): ReactElement {
           className="flex items-center gap-2 rounded-lg bg-surface px-4 py-3 text-muted"
         >
           <Icon name="check" size={16} className="flex-none" />
-          All clear.
+          No anomalies
         </section>
       )}
 
@@ -84,7 +79,7 @@ function AnomaliesPage(): ReactElement {
 
       {data && data.total > data.anomalies.length && (
         <p data-testid="anomalies-truncated" className="text-small text-muted">
-          Showing {data.anomalies.length} of {data.total}
+          {data.anomalies.length} of {data.total}
         </p>
       )}
 
@@ -116,17 +111,18 @@ function AnomalyItem({ anomaly }: { anomaly: Anomaly }): ReactElement {
       <AnomalyFlag kind={anomaly.kind} className="mt-0.5 self-start" />
       <div className="min-w-0 flex-1">
         {anomaly.name && <TaskName name={anomaly.name} className="[overflow-wrap:anywhere]" />}
-        <p
-          data-testid="anomaly-explanation"
-          className="mt-0.5 mb-2 text-small text-muted [overflow-wrap:anywhere]"
-        >
-          {explain(anomaly)}
-        </p>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="text-small text-muted">since {sinceText(anomaly.since)}</span>
+        <AnomalyFacts anomaly={anomaly} />
+        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
           <AnomalyActions anomaly={anomaly} from="list" />
         </div>
       </div>
+      <span
+        data-testid="anomaly-age"
+        title={sinceTitle(anomaly.since)}
+        className="flex-none text-small text-muted"
+      >
+        {sinceAge(anomaly.since)}
+      </span>
     </li>
   )
 }

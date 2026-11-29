@@ -84,6 +84,11 @@ export function formatCount(count: number): string {
   return count.toLocaleString('en-US')
 }
 
+/** A sidebar badge's count, capped so a long list never widens it (`99+`). */
+export function formatBadge(count: number): string {
+  return count > 99 ? '99+' : String(count)
+}
+
 /** A rate as `0%`, `3.4%` (under 10%, one decimal) or `12%`. */
 export function formatPercent(rate: number): string {
   if (rate === 0) return '0%'

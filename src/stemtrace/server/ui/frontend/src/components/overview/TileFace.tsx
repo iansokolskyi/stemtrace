@@ -25,9 +25,13 @@ interface TileFaceProps {
   label: string
   value: ReactNode
   grade: TileGrade
-  note: string
+  /** The loud line under the value: a delta, a tag or a count; nothing when normal. */
+  note: ReactNode
+  /** The words behind the note, as its tooltip. */
+  noteHint?: string
   noteIcon: IconName
-  sub: string
+  /** Muted facts under the note, as separate elements. */
+  sub?: ReactNode
   spark?: ReactNode
 }
 
@@ -37,6 +41,7 @@ export function TileFace({
   value,
   grade,
   note,
+  noteHint,
   noteIcon,
   sub,
   spark,
@@ -68,15 +73,11 @@ export function TileFace({
             <Icon name={noteIcon} size={12} />
           </span>
         )}
-        <span title={note} className="line-clamp-3 min-w-0 [overflow-wrap:anywhere]">
+        <span title={noteHint} className="line-clamp-3 min-w-0 [overflow-wrap:anywhere]">
           {note}
         </span>
       </span>
-      <span className="flex min-h-4 min-w-0 items-center text-small text-muted">
-        <span title={sub} className="truncate">
-          {sub}
-        </span>
-      </span>
+      <span className="flex min-h-4 min-w-0 items-center gap-1.5 text-small text-muted">{sub}</span>
       <span className="mt-1.5 block h-[26px]">{spark}</span>
     </>
   )

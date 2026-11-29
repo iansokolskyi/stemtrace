@@ -12,6 +12,8 @@ interface StatusMarkProps {
   /** Fill of the loud icon block (full class names, so Tailwind sees them). */
   block: string
   testId: string
+  /** Hover text that explains the word. */
+  title?: string
 }
 
 /** A page-specific status as icon plus word, never colour alone (Workers, Registry). */
@@ -22,10 +24,12 @@ export function StatusMark({
   loud,
   block,
   testId,
+  title,
 }: StatusMarkProps): ReactElement {
   return (
     <span
       data-testid={testId}
+      title={title}
       data-status={status}
       data-variant={loud ? 'loud' : 'quiet'}
       className={clsx(

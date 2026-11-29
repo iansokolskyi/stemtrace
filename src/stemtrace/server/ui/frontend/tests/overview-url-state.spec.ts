@@ -301,7 +301,7 @@ test.describe('Overview view state in the URL', () => {
     await expect(page.getByTestId('brush')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Open runs' }).click()
-    await expect(panelOf(page).getByText('No runs match.')).toBeVisible()
+    await expect(panelOf(page).getByText('No runs match')).toBeVisible()
     await expect(panelOf(page).getByText('Failure rate')).toHaveCount(0)
     expect(urls.some((u) => u.includes('from_date') && u.includes('updated_before'))).toBe(true)
   })
@@ -376,7 +376,7 @@ test.describe('Overview view state in the URL', () => {
       const { scenario } = await openOverview(page, '/', addMany)
       await page.goto(barPanel(scenario, `@m=${more}`))
       await expect(panelOf(page).getByTestId('panel-run')).toHaveCount(500)
-      await expect(panelOf(page).getByText(/Showing the first 500 of 5\d\d runs/)).toBeVisible()
+      await expect(panelOf(page).getByTestId('runs-capped')).toHaveText(/^500 of 5\d\d$/)
       await expect(showMore(page)).toHaveCount(0)
       expect(rejected).toEqual([])
     })
@@ -413,7 +413,8 @@ test.describe('Overview view state in the URL', () => {
     const { scenario } = await openOverview(page, '/', addMany)
     await page.goto(barPanel(scenario, '@m=11'))
     await expect(panelOf(page).getByTestId('panel-run')).toHaveCount(480)
-    await expect(showMore(page)).toHaveText(/^Show 20 more of 5\d\d$/)
+    await expect(showMore(page)).toHaveText('Show 20 more')
+    await expect(panelOf(page).getByTestId('runs-shown')).toHaveText(/^480 of 5\d\d$/)
   })
 
   test('two Show more clicks in one tick stop at the last step', async ({ page }) => {

@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 import type { CSSProperties, ReactElement } from 'react'
 import type { OverviewResponse } from '@/api/client'
+import { Fact } from '@/components/Tag'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
 import { encodeScope, type RunsScope } from '@/components/triage/runsScope'
 import { ALL_WORKERS_ID } from '@/components/triage/workerId'
@@ -8,7 +9,7 @@ import type { Host } from '@/components/workers/workers'
 import { formatPercent, formatSpan, shortHost } from '@/utils/format'
 import { AnomaliesTile } from './AnomaliesTile'
 import type { OverviewAnomalies } from './anomalyData'
-import { type Bucket, baselineNote, formatRate, type Grade, gradeOf } from './model'
+import { type Bucket, baselineHint, baselineNote, formatRate, type Grade, gradeOf } from './model'
 import { PercentileTile } from './PercentileTile'
 import { Sparkline } from './Sparkline'
 import { TILE, TileFace } from './TileFace'
@@ -66,12 +67,13 @@ export function KpiTiles({
         className={TILE}
       >
         <TileFace
-          label="Runs / min"
+          label="Runs per min"
           value={kpi ? formatRate(kpi.value) : ''}
           grade={grade}
           note={kpi && compare ? baselineNote(grade, kpi.value, kpi.baseline) : ''}
+          noteHint={kpi && compare ? baselineHint(grade, kpi.value, kpi.baseline) : undefined}
           noteIcon={kpi && kpi.value > kpi.baseline ? 'up' : 'down'}
-          sub={kpi && compare ? `earlier: ${formatRate(kpi.baseline)}/min` : ''}
+          sub={kpi && compare ? <Fact label="Earlier">{formatRate(kpi.baseline)}/min</Fact> : null}
           spark={<Sparkline values={buckets.map((b) => b.outcomes)} height={26} grade={grade} />}
         />
       </button>
@@ -93,8 +95,9 @@ export function KpiTiles({
           value={kpi ? formatPercent(kpi.value) : ''}
           grade={grade}
           note={kpi && compare ? baselineNote(grade, kpi.value, kpi.baseline) : ''}
+          noteHint={kpi && compare ? baselineHint(grade, kpi.value, kpi.baseline) : undefined}
           noteIcon="up"
-          sub={kpi && compare ? `earlier: ${formatPercent(kpi.baseline)}` : ''}
+          sub={kpi && compare ? <Fact label="Earlier">{formatPercent(kpi.baseline)}</Fact> : null}
           spark={
             <Sparkline
               values={buckets.map((b) => (b.outcomes ? b.failure / b.outcomes : 0))}
@@ -121,7 +124,6 @@ export function KpiTiles({
           sort="runtime"
           panelLabel="Slowest runs"
           thresholds={[1.4, 2.5]}
-          emptyNote="No finished runs with a runtime"
           kpi={overview?.p95_runtime_ms}
           series={series((b) => b.p95Runtime)}
           within={within}
@@ -133,7 +135,6 @@ export function KpiTiles({
           sort="queue_wait"
           panelLabel="Longest queue waits"
           thresholds={[1.5, 3]}
-          emptyNote="No runs with a measured wait"
           kpi={overview?.p95_queue_wait_ms}
           series={series((b) => b.p95Wait)}
           within={within}
@@ -159,11 +160,7 @@ function WorkersTile({
   const online = hosts ? total - offline.length : (overview?.workers.online ?? 0)
   const first = offline[0]
   const grade: Grade = offline.length ? 'bad' : 'ok'
-  const note = first
-    ? `${offline.length} offline: ${shortHost(first.hostname)} for ${formatSpan(Date.now() - Date.parse(first.leading.last_seen))}`
-    : total === 0
-      ? 'No workers registered'
-      : 'All online'
+  const note = first ? `${offline.length} offline` : total === 0 ? 'No workers' : 'All online'
   return (
     <button
       type="button"
@@ -176,8 +173,12 @@ function WorkersTile({
         value={hosts || overview ? (total === 0 ? '0' : `${online}/${total}`) : ''}
         grade={grade}
         note={hosts || overview ? note : ''}
+        noteHint={
+          first
+            ? `${shortHost(first.hostname)} offline for ${formatSpan(Date.now() - Date.parse(first.leading.last_seen))}`
+            : undefined
+        }
         noteIcon="x"
-        sub=""
         spark={
           <span className="flex gap-[3px]" aria-hidden="true">
             {(hosts ?? []).map((h) => (

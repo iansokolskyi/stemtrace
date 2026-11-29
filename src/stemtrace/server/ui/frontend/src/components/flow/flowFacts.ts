@@ -71,8 +71,8 @@ export function summarizeFlow(nodes: Record<string, GraphNode>, rootId: string):
   }
 }
 
-/** The second line of a task block: the exception class of a failure, then the runtime. */
-export function taskSubtitle(node: GraphNode): string {
+/** The second line of a task block, one part each: the exception class of a failure, then the runtime. */
+export function taskSubtitleParts(node: GraphNode): string[] {
   const parts: string[] = []
   if (isFailedState(node.state) && node.exception_type) parts.push(node.exception_type)
   const runtime = formatSpan(node.runtime_ms)
@@ -80,7 +80,12 @@ export function taskSubtitle(node: GraphNode): string {
   else if (node.state === 'STARTED') parts.push('running')
   else if (node.state === 'PENDING' || node.state === 'RECEIVED')
     parts.push(node.state.toLowerCase())
-  return parts.join(', ')
+  return parts
+}
+
+/** The subtitle parts in one string, for a screen reader. */
+export function taskSubtitle(node: GraphNode): string {
+  return taskSubtitleParts(node).join(', ')
 }
 
 /** `text` cut to `max` characters with an ellipsis. */

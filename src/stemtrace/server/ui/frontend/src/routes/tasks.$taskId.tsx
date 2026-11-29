@@ -39,11 +39,7 @@ function TaskDetailPage() {
       </Link>
     )
     if (isNotFound(view.error)) {
-      return (
-        <Notice action={back}>
-          This task is no longer stored. It may have left the retention window.
-        </Notice>
-      )
+      return <Notice action={back}>This task is no longer stored.</Notice>
     }
     return <LoadFailure what="the task" view={view} action={back} />
   }

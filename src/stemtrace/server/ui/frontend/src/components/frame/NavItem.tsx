@@ -2,13 +2,17 @@ import { Link } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import { Icon, type IconName } from '@/components/Icon'
 import { useCarriedRange } from '@/hooks/useCarriedRange'
+import { formatBadge } from '@/utils/format'
 
 interface NavItemProps {
   to: '/' | '/executions' | '/flows' | '/workers' | '/registry' | '/anomalies'
   label: string
   icon: IconName
-  /** A problem badge ("1 offline"); omitted when there is nothing wrong or the count is unknown. */
-  badge?: { text: string; tone: 'failure' | 'anomaly' }
+  /**
+   * A problem badge: the count (`99+` when large) with its word in the tooltip and for screen
+   * readers; omitted when there is nothing wrong or the count is unknown.
+   */
+  badge?: { count: number; word: string; tone: 'failure' | 'anomaly' }
   onNavigate?: () => void
 }
 
@@ -28,9 +32,12 @@ export function NavItem({ to, label, icon, badge, onNavigate }: NavItemProps): R
       <span>{label}</span>
       {badge && (
         <span
+          data-testid="nav-badge"
+          title={`${badge.count} ${badge.word}`}
           className={`ml-auto whitespace-nowrap rounded-[3px] px-1.5 py-px text-meta font-medium ${BADGE[badge.tone]}`}
         >
-          {badge.text}
+          {formatBadge(badge.count)}
+          <span className="sr-only"> {badge.word}</span>
         </span>
       )}
     </>

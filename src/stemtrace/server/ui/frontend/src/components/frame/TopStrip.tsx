@@ -58,11 +58,12 @@ export function TopStrip({
       <button
         type="button"
         onClick={onOpenSearch}
-        aria-label="Search tasks, flows, workers (Ctrl or Command K)"
+        aria-label="Search"
+        title="Search task ID, task name, flow or worker (Ctrl or Command K)"
         className="inline-flex h-8 min-w-0 flex-none items-center gap-2 rounded-[3px] bg-raised px-[9px] text-muted hover:bg-press hover:text-ink min-[900px]:min-w-[230px] min-[900px]:pr-2 min-[900px]:pl-2.5"
       >
         <Icon name="search" size={14} />
-        <span className="hidden min-[900px]:inline">Search tasks, flows, workers</span>
+        <span className="hidden min-[900px]:inline">Search</span>
         <kbd className="ml-auto hidden rounded-[2px] bg-ground px-[5px] py-px font-[inherit] text-meta text-muted min-[900px]:inline">
           {SHORTCUT}
         </kbd>

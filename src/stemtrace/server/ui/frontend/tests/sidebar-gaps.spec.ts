@@ -39,9 +39,11 @@ test.describe('Sidebar broker label', () => {
     const api = await setupMockApi(page, { useDefaults: false })
     api.setBroker('redis')
     await page.goto('/executions')
-    await expect(sidebar(page).getByText('Broker: redis', { exact: true })).toBeVisible()
+    // The label and the value are two elements, not one "Broker: redis" string
+    await expect(sidebar(page).getByText('Broker', { exact: true })).toBeVisible()
+    await expect(sidebar(page).getByText('redis', { exact: true })).toBeVisible()
     await expect(sidebar(page).getByText('stemtrace', { exact: true })).toBeVisible()
-    await expect(sidebar(page).getByText('Broker: redis')).toHaveCSS(
+    await expect(sidebar(page).getByText('Broker', { exact: true })).toHaveCSS(
       'color',
       await tokenColour(page, 'muted'),
     )
@@ -97,7 +99,7 @@ test.describe('Sidebar group failure rate', () => {
     await expect(rate(page, /Billing/)).toHaveCSS('color', failure)
     await expect(rate(page, /Email/)).toHaveCSS('color', failure)
     await expect(rate(page, /Search/)).toHaveCSS('color', muted)
-    await expect(rate(page, /Billing/)).toHaveAttribute('title', 'Failure rate, the last 6h')
+    await expect(rate(page, /Billing/)).toHaveAttribute('title', 'Failure rate in the last 6 hours')
   })
 
   test('divides failures by outcomes only: not retries, pending, running or ignored', async ({
@@ -160,7 +162,7 @@ test.describe('Sidebar group failure rate', () => {
       ['within', '1h'],
       ['group_by', 'task_group'],
     ])
-    await expect(rate(page, /Billing/)).toHaveAttribute('title', 'Failure rate, the last hour')
+    await expect(rate(page, /Billing/)).toHaveAttribute('title', 'Failure rate in the last hour')
 
     await page.getByRole('button', { name: 'All', exact: true }).click()
     await expect(rate(page, /Billing/)).toHaveAttribute('title', 'Failure rate')
@@ -267,16 +269,13 @@ test.describe('Sidebar tags', () => {
 })
 
 test.describe('Sidebar footer', () => {
-  test('says "Live streaming events" while the socket is open', async ({ page }) => {
+  test('says only "Live" while the socket is open', async ({ page }) => {
     await page.routeWebSocket(/\/ws$/, () => {})
     await setupMockApi(page)
     await page.goto('/executions')
     const status = page.getByTestId('live-status')
-    await expect(status).toHaveText('Live streaming events')
-    await expect(status.getByText('streaming events')).toHaveCSS(
-      'color',
-      await tokenColour(page, 'muted'),
-    )
+    await expect(status).toHaveText('Live')
+    await expect(status).not.toContainText('streaming')
   })
 
   test('has no caption while polling', async ({ page }) => {

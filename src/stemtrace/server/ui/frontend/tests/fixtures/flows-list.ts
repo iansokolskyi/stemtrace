@@ -10,8 +10,8 @@ export interface ExpectedFlowRow {
   state: string
   stateWord: string
   title: string
-  /** Empty when the row has no summary line */
-  summary: string
+  /** The row's tags in order; empty when the row has no summary */
+  tags: string[]
   rootName: string
   age: string
 }
@@ -31,7 +31,7 @@ const FIXTURES: FlowFixture[] = [
       state: 'FAILURE',
       stateWord: 'Failure',
       title: 'close_month',
-      summary: '50 tasks, 3 failed, chord callback not run',
+      tags: ['50 tasks', '3 failed', 'Callback not run'],
       rootName: 'billing.invoices.close_month',
       age: '5m ago',
     },
@@ -50,7 +50,7 @@ const FIXTURES: FlowFixture[] = [
       state: 'SUCCESS',
       stateWord: 'Success',
       title: 'build_digest',
-      summary: '4 tasks',
+      tags: ['4 tasks'],
       rootName: 'reports.digest.build_digest',
       age: '2h ago',
     },
@@ -64,7 +64,7 @@ const FIXTURES: FlowFixture[] = [
       state: 'STARTED',
       stateWord: 'Running',
       title: 'rebuild_all',
-      summary: '11 tasks',
+      tags: ['11 tasks'],
       rootName: 'search.reindex.rebuild_all',
       age: 'just now',
     },
@@ -84,7 +84,7 @@ const FIXTURES: FlowFixture[] = [
       state: 'RETRY',
       stateWord: 'Retry',
       title: 'sync_ledger',
-      summary: '',
+      tags: [],
       rootName: 'billing.ledger.sync_ledger',
       age: '1h ago',
     },

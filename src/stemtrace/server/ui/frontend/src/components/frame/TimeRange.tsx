@@ -2,10 +2,10 @@ import { useMatches, useNavigate } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import { DEFAULT_RANGE, effectiveRange, type Range, rangeSearch } from '@/routes/-search'
 
-const OPTIONS: readonly { value: Range; label: string }[] = [
-  { value: '1h', label: '1h' },
-  { value: '6h', label: '6h' },
-  { value: 'all', label: 'All' },
+const OPTIONS: readonly { value: Range; label: string; hint: string }[] = [
+  { value: '1h', label: '1h', hint: 'Last hour' },
+  { value: '6h', label: '6h', hint: 'Last 6 hours' },
+  { value: 'all', label: 'All', hint: 'All runs held' },
 ]
 
 /**
@@ -40,11 +40,12 @@ export function TimeRange(): ReactElement | null {
       aria-label="Time range"
       className="m-0 inline-flex min-w-0 flex-none gap-0.5 rounded-[3px] border-0 bg-raised p-0.5"
     >
-      {OPTIONS.map(({ value, label }) => (
+      {OPTIONS.map(({ value, label, hint }) => (
         <button
           key={value}
           type="button"
           aria-pressed={current === value}
+          title={hint}
           onClick={() => choose(value)}
           className="h-[26px] rounded-[2px] px-[11px] text-small font-medium text-muted hover:bg-hover hover:text-ink aria-pressed:bg-ink aria-pressed:text-on-ink aria-pressed:hover:bg-ink aria-pressed:hover:text-on-ink"
         >

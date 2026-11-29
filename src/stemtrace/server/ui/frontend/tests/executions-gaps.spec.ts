@@ -41,14 +41,13 @@ const neverRun = (name: string): MockRegisteredTask => ({
 test.describe('Empty result', () => {
   test('keeps the header and says what is empty, for the range', async ({ page }) => {
     await setupMockApi(page, { useDefaults: false })
+    // The range is the picker's to show, so every window reads the same
+    const text = 'No executions match these filters'
     const cases: [string, string][] = [
-      ['/executions?queue=nowhere', 'No executions match these filters in the last 6h.'],
-      ['/executions?queue=nowhere&range=1h', 'No executions match these filters in the last hour.'],
-      ['/executions?queue=nowhere&range=all', 'No executions match these filters.'],
-      [
-        '/executions?queue=nowhere&from_date=2026-10-01&to_date=2026-10-02',
-        'No executions match these filters in this time window.',
-      ],
+      ['/executions?queue=nowhere', text],
+      ['/executions?queue=nowhere&range=1h', text],
+      ['/executions?queue=nowhere&range=all', text],
+      ['/executions?queue=nowhere&from_date=2026-10-01&to_date=2026-10-02', text],
     ]
     for (const [url, text] of cases) {
       await page.goto(url)
@@ -81,9 +80,9 @@ test.describe('Empty result', () => {
   test('with no filter says the page is empty, with a hint and no button', async ({ page }) => {
     await setupMockApi(page, { useDefaults: false })
     const cases: [string, string][] = [
-      ['/executions', 'No executions in the last 6h.'],
-      ['/executions?range=1h', 'No executions in the last hour.'],
-      ['/executions?range=all', 'No executions.'],
+      ['/executions', 'No executions'],
+      ['/executions?range=1h', 'No executions'],
+      ['/executions?range=all', 'No executions'],
     ]
     for (const [url, text] of cases) {
       await page.goto(url)
@@ -115,7 +114,7 @@ test.describe('Empty result', () => {
       await page.goto(url)
       await expect(empty(page)).toBeVisible()
       if (url.includes('quiet')) {
-        await expect(page.getByTestId('executions-empty-text')).toContainText('has never run.')
+        await expect(page.getByTestId('never-run-tag')).toBeVisible()
       }
       const box = await page.getByTestId('executions-box').boundingBox()
       for (const part of [
@@ -137,8 +136,6 @@ test.describe('Empty result', () => {
 })
 
 test.describe('A task that is registered but has never run', () => {
-  const sentence = 'This task is registered but has never run.'
-
   test('says so when the registry lists the name as never_run', async ({ page }) => {
     const api = await setupMockApi(page, { useDefaults: false })
     api.setRegistry([createRegistryEntry('app.other'), neverRun('app.jobs.quiet')])
@@ -149,8 +146,9 @@ test.describe('A task that is registered but has never run', () => {
     })
     await page.goto('/executions?name_exact=app.jobs.quiet')
     await expect(page.getByTestId('executions-empty-text')).toHaveText(
-      `No executions match these filters in the last 6h. ${sentence}`,
+      'No executions match these filters',
     )
+    await expect(page.getByTestId('never-run-tag')).toHaveText('Never run')
     // Without asking the workers (issue #122): the sidebar's request is the only one
     expect(requests.map((url) => [...url.searchParams])).toEqual([[['refresh', 'false']]])
   })
@@ -160,8 +158,9 @@ test.describe('A task that is registered but has never run', () => {
     api.setRegistry([createRegistryEntry('app.jobs.quiet', 3)])
     await page.goto('/executions?name_exact=app.jobs.quiet')
     await expect(page.getByTestId('executions-empty-text')).toHaveText(
-      'No executions match these filters in the last 6h.',
+      'No executions match these filters',
     )
+    await expect(page.getByTestId('never-run-tag')).toHaveCount(0)
   })
 
   test('says nothing when the registry does not list the name', async ({ page }) => {
@@ -169,8 +168,9 @@ test.describe('A task that is registered but has never run', () => {
     api.setRegistry([neverRun('app.jobs.other')])
     await page.goto('/executions?name_exact=app.jobs.quiet')
     await expect(page.getByTestId('executions-empty-text')).toHaveText(
-      'No executions match these filters in the last 6h.',
+      'No executions match these filters',
     )
+    await expect(page.getByTestId('never-run-tag')).toHaveCount(0)
   })
 
   test('says nothing when the registry request fails', async ({ page }) => {
@@ -180,8 +180,9 @@ test.describe('A task that is registered but has never run', () => {
     )
     await page.goto('/executions?name_exact=app.jobs.quiet')
     await expect(page.getByTestId('executions-empty-text')).toHaveText(
-      'No executions match these filters in the last 6h.',
+      'No executions match these filters',
     )
+    await expect(page.getByTestId('never-run-tag')).toHaveCount(0)
   })
 
   test('never asks the workers, with or without rows', async ({ page }) => {
@@ -308,7 +309,7 @@ test.describe('Filter menu', () => {
     await popover(page).getByRole('checkbox', { name: 'Running' }).check()
     await popover(page).getByRole('checkbox', { name: 'Failure' }).check()
     await expect.poll(() => search(page)).toEqual([['state', 'STARTED,FAILURE']])
-    await expect(page.locator('[data-chip="state"]')).toHaveText(/^State\s*Running, Failure\s*×$/)
+    await expect(page.locator('[data-chip="state"]')).toHaveText(/^State\s*RunningFailure\s*×$/)
   })
 
   test('works from the keyboard: open, pick State, toggle Failure, Escape returns focus', async ({

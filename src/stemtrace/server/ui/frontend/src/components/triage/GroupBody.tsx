@@ -36,7 +36,7 @@ export function GroupBody({ id, data }: { id: string; data: PanelData }): ReactE
           />
         </Section>
       )}
-      <Section title="Tasks">
+      <Section>
         <div className="overflow-x-auto rounded-[3px]">
           <table aria-label="Tasks in the group" className="w-full border-collapse">
             <thead>

@@ -104,7 +104,7 @@ test.describe('Executions timeline: rows', () => {
     api.addTasks([bare])
     await page.goto('/executions?view=timeline')
 
-    await expect(page.getByText('No timing data available')).toBeVisible()
+    await expect(page.getByText('No timing data')).toBeVisible()
   })
 
   test('says so when the request fails', async ({ page }) => {
@@ -231,7 +231,12 @@ test.describe('Executions timeline: UTC 24-hour axis', () => {
 
     const bar = rowOf(page, 'shop.mail.send_receipt').locator('[data-part="run"] [data-fill]')
     await bar.hover()
-    const tip = rowOf(page, 'shop.mail.send_receipt').getByText('Failure · 1.0s · 23:58:03 UTC')
+    const tipText = rowOf(page, 'shop.mail.send_receipt')
+      .locator('[data-part="run"]')
+      .getByTestId('timeline-tip')
+    // The state, the time spent and the start are three elements, not one joined string
+    await expect(tipText.locator('> span')).toHaveText(['Failure', '1.0s', '23:58:03 UTC'])
+    const tip = tipText.locator('xpath=..')
     await expect(tip).toBeVisible()
     await expect(tip).toHaveCSS('border-top-left-radius', '3px')
     await expect(tip).toHaveCSS('background-color', await token(page, 'raised'))
@@ -248,14 +253,23 @@ test.describe('Executions timeline: details', () => {
 
     const bar = rowOf(page, 'shop.old').locator('[data-part="run"] [data-fill]')
     await bar.hover()
-    await expect(rowOf(page, 'shop.old').getByText('Success · 10s · 10-16 22:58 UTC')).toBeVisible()
+    await expect(
+      rowOf(page, 'shop.old')
+        .locator('[data-part="run"]')
+        .getByTestId('timeline-tip')
+        .locator('> span'),
+    ).toHaveText(['Success', '10s', '10-16 22:58 UTC'])
   })
 
   test('each row link is named with the task and its state', async ({ page }) => {
     await openTimeline(page, threeRuns())
 
-    await expect(page.getByRole('link', { name: 'shop.mail.send_receipt, Failure' })).toHaveCount(1)
-    await expect(page.getByRole('link', { name: 'shop.sync.pull, Retry' })).toHaveCount(1)
+    const send = page.getByRole('link', { name: 'shop.mail.send_receipt' })
+    await expect(send).toHaveCount(1)
+    await expect(send).toHaveAttribute('aria-description', 'Failure')
+    const pull = page.getByRole('link', { name: 'shop.sync.pull' })
+    await expect(pull).toHaveCount(1)
+    await expect(pull).toHaveAttribute('aria-description', 'Retry')
   })
 
   test('the tooltip shows on keyboard focus too', async ({ page }) => {
@@ -263,7 +277,9 @@ test.describe('Executions timeline: details', () => {
 
     const row = rowOf(page, 'shop.mail.send_receipt')
     await row.locator('[data-part="run"] [data-fill]').focus()
-    await expect(row.getByText('Failure · 1.0s · 23:58:03 UTC')).toBeVisible()
+    await expect(
+      row.locator('[data-part="run"]').getByTestId('timeline-tip').locator('> span'),
+    ).toHaveText(['Failure', '1.0s', '23:58:03 UTC'])
   })
 
   test('grid lines sit on the axis ends and ticks', async ({ page }) => {
@@ -309,7 +325,9 @@ test.describe('Executions timeline: open runs', () => {
     expect(Math.abs(geometry.right)).toBeLessThanOrEqual(1)
     expect(geometry.width).toBeGreaterThan(100)
     await row.locator('[data-part="run"] [data-fill]').hover()
-    await expect(row.getByText(/^Running for 18s · /)).toBeVisible()
+    await expect(
+      row.locator('[data-part="run"]').getByTestId('timeline-tip').locator('> span').first(),
+    ).toHaveText('Running for 18s')
     await expect(row.locator('[data-cut]')).toHaveCount(0)
   })
 
@@ -324,7 +342,9 @@ test.describe('Executions timeline: open runs', () => {
     await expect(row).toContainText('20m')
     await expect(row.locator('[data-cut]')).toHaveCount(1)
     await row.locator('[data-part="run"] [data-fill]').hover()
-    await expect(row.getByText(/^Running for 20m · /)).toBeVisible()
+    await expect(
+      row.locator('[data-part="run"]').getByTestId('timeline-tip').locator('> span').first(),
+    ).toHaveText('Running for 20m')
   })
 
   test('a pending run is a growing wait bar with its waiting time', async ({ page }) => {
@@ -341,7 +361,9 @@ test.describe('Executions timeline: open runs', () => {
       .evaluate((el) => el.getBoundingClientRect().width)
     expect(width).toBeGreaterThan(100)
     await row.locator('[data-part="queued"] [data-fill]').hover()
-    await expect(row.getByText(/^Waiting for 30s · /)).toBeVisible()
+    await expect(row.getByTestId('timeline-tip').locator('> span').first()).toHaveText(
+      'Waiting for 30s',
+    )
   })
 })
 
@@ -361,7 +383,9 @@ test.describe('Executions timeline: clock behind the run', () => {
     await expect(row).not.toContainText('0ms')
     await expect(row).not.toContainText(' for ')
     await expect(row.getByTestId('timeline-duration')).toHaveText('Running')
-    await expect(row.getByText('Running · 23:58:02 UTC')).toHaveCount(1)
+    await expect(
+      row.locator('[data-part="run"]').getByTestId('timeline-tip').locator('> span'),
+    ).toHaveText(['Running', '23:58:02 UTC'])
   })
 })
 

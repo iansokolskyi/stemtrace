@@ -10,8 +10,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { TaskTimeline } from '@/components/TaskTimeline'
 import { carryRange, useCarriedRange } from '@/hooks/useCarriedRange'
 import { useDensity } from '@/hooks/useDensity'
-import { formatCount } from '@/utils/format'
-import { executionsSearch, hasDates, WINDOW_WORDS, withinOf } from './-search'
+import { executionsSearch, hasDates, withinOf } from './-search'
 
 export const Route = createFileRoute('/executions')({
   component: TasksPage,
@@ -20,13 +19,6 @@ export const Route = createFileRoute('/executions')({
 })
 
 type ViewMode = 'list' | 'timeline'
-
-/** "1,204 runs in the last 6h"; no window (All, or explicit dates) is just the count. */
-function runsSummary(total: number, within: string | undefined): string {
-  const runs = `${formatCount(total)} ${total === 1 ? 'run' : 'runs'}`
-  const window = within ? WINDOW_WORDS[within] : undefined
-  return window ? `${runs} in ${window}` : runs
-}
 
 function TasksPage() {
   const navigate = useNavigate()
@@ -62,8 +54,6 @@ function TasksPage() {
       ),
     [viewMode, listPages, timelineTasks, groupList],
   )
-
-  const total = viewMode === 'list' ? listPages?.pages[0]?.total : timelineRows.data?.total
 
   // Filters are history entries (Back restores the previous ones); the view toggle is not
   const setFilters = (next: ExecutionFilters, { replace }: { replace: boolean }) => {
@@ -102,10 +92,7 @@ function TasksPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Executions"
-        summary={total !== undefined && runsSummary(total, params.within)}
-      />
+      <PageHeader title="Executions" />
 
       <FilterChips
         filters={filters}

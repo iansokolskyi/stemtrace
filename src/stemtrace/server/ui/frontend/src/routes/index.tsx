@@ -24,12 +24,11 @@ import { PageHeader } from '@/components/PageHeader'
 import { PageStale } from '@/components/PageStale'
 import { PanelProvider } from '@/components/triage/PanelContext'
 import type { PanelData } from '@/components/triage/PanelParts'
-import { clock } from '@/components/triage/runsScope'
 import { TriagePanel } from '@/components/triage/TriagePanel'
 import { hostsOf } from '@/components/workers/workers'
 import { carryRange } from '@/hooks/useCarriedRange'
 import { useViewState } from '@/hooks/useViewState'
-import { DEFAULT_RANGE, legacyExecutionsSearch, overviewSearch, WINDOW_WORDS } from './-search'
+import { DEFAULT_RANGE, legacyExecutionsSearch, overviewSearch } from './-search'
 
 export const Route = createFileRoute('/')({
   validateSearch: overviewSearch,
@@ -49,7 +48,6 @@ function OverviewPage() {
   const effective = range ?? DEFAULT_RANGE
   const isAll = effective === 'all'
   const within = statsWithin(effective)
-  const windowWords = WINDOW_WORDS[effective]
 
   // Executions links carry the range the Overview last showed, as from Executions itself
   useEffect(() => carryRange(range), [range])
@@ -100,20 +98,10 @@ function OverviewPage() {
     within,
   }
 
-  // The window's end is known only once the overview answers; until then the subtitle is just the span
-  const subtitle = isAll
-    ? 'All runs held'
-    : [
-        windowWords.replace('the last', 'Last'),
-        overview.data && `ending ${clock(overview.data.window.end)} UTC`,
-      ]
-        .filter(Boolean)
-        .join(', ')
-
   return (
     <PanelProvider>
       <div>
-        <PageHeader title="Overview" summary={subtitle} />
+        <PageHeader title="Overview" />
         <PageStale views={[...Object.values(views), ...anomalyViews]} />
         {views.overview.phase === 'error' && showsError(views.overview.error) && (
           <div data-testid="overview-error" className="mb-4 rounded-lg bg-surface">
@@ -139,7 +127,6 @@ function OverviewPage() {
           groups={failures.data?.groups}
           view={views.failures}
           stale={views.failures.stale || anomaliesStale}
-          windowWords={windowWords}
           anomalies={anomalies}
           anomaliesFailed={anomaliesFailed}
         />
@@ -149,7 +136,6 @@ function OverviewPage() {
           stats={stats.data}
           series={groupSeries.data}
           within={within}
-          windowWords={windowWords}
         />
       </div>
       <TriagePanel data={data} />

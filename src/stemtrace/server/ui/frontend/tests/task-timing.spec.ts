@@ -34,10 +34,8 @@ test.describe('TimingBar', () => {
     expect((await width(wait)) / (await width(runtime))).toBeCloseTo(3, 1)
     await expect(figure(section, 'Queue wait')).toHaveText('3.0s')
     await expect(figure(section, 'Last run')).toHaveText('1.0s')
-    await expect(section.getByRole('img')).toHaveAttribute(
-      'aria-label',
-      'Queue wait 3.0s, last run 1.0s',
-    )
+    // The figures above say it; the bar is decoration with no joined label of its own
+    await expect(section.getByRole('img')).toHaveCount(0)
   })
 
   // `runtime_ms` is the last run only and queue wait is the first attempt's, so their sum is
@@ -84,7 +82,7 @@ test.describe('TimingBar', () => {
     await expect(section.getByText('Total')).toHaveCount(0)
     await expect(section.getByText('1.5s', { exact: true })).toBeVisible()
     const runtime = section.getByTestId('timing-runtime')
-    expect(await width(runtime)).toBeCloseTo(await width(section.getByRole('img')), 0)
+    expect(await width(runtime)).toBeCloseTo(await width(section.getByTestId('timing-bar')), 0)
   })
 
   test('a task still waiting in the queue shows the queue wait alone', async ({ page }) => {

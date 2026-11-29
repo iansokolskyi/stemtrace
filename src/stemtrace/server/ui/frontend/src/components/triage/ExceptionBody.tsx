@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
+import { Meta } from '@/components/Tag'
 import { TaskName } from '@/components/TaskName'
 import { fullFailureMessage } from '@/utils/failureMessage'
 import { formatAgo, formatCount, formatDateTime } from '@/utils/format'
@@ -30,7 +31,12 @@ export function ExceptionBody({ id, data }: { id: string; data: PanelData }): Re
             ],
             [
               'First seen',
-              group && `${formatDateTime(group.first_seen)} (${formatAgo(group.first_seen)})`,
+              group && (
+                <Meta className="text-body text-ink">
+                  <span>{formatDateTime(group.first_seen)}</span>
+                  <span className="text-muted">{formatAgo(group.first_seen)}</span>
+                </Meta>
+              ),
             ],
             ['Last seen', group && formatAgo(group.last_seen)],
             [
@@ -61,10 +67,10 @@ export function ExceptionBody({ id, data }: { id: string; data: PanelData }): Re
       </Section>
       <Section title="Failing runs">
         {type === null ? (
-          <p className="m-0 text-small text-muted">
-            These failures carry no exception class, so their runs cannot be listed here. Open a
-            task above to see its runs.
-          </p>
+          <>
+            <p className="m-0 text-small text-ink">No exception class</p>
+            <p className="m-0 text-small text-muted">Open a task above to see its runs.</p>
+          </>
         ) : (
           <>
             <RunRows filters={{ ...stateOnly, exception_type: type }} />

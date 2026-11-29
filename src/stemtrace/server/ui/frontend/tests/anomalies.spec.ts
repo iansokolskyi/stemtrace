@@ -79,23 +79,31 @@ test.describe('Anomalies page', () => {
   test('each kind shows its word, its name and its explanation', async ({ page }) => {
     await open(page, [stuck, interrupted, renamed, plainUnregistered])
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anomalies')
-    await expect(
-      page.getByText('4 active: tasks that are stuck, interrupted or unregistered'),
-    ).toBeVisible()
+    // The header holds the title only: no count sentence beside it
+    await expect(page.getByRole('heading', { level: 1 }).locator('xpath=..')).toHaveText(
+      'Anomalies',
+    )
     await expect(items(page)).toHaveCount(4)
 
     const stuckItem = item(page, 'stuck')
     await expect(stuckItem.locator('[data-anomaly-flag]')).toHaveText('Stuck')
-    await expect(stuckItem.getByTestId('anomaly-explanation')).toHaveText(
-      'No result seen for 41m on media-gpu-2; the limit for this task is 1h 6m (p95 22m over 12 runs).',
-    )
+    await expect(stuckItem.getByTestId('anomaly-facts').locator('> span')).toHaveText([
+      'Worker media-gpu-2',
+      'Running 41m',
+      'Limit 1h 6m',
+    ])
     await expect(stuckItem).toContainText('media.tasks.transcode_upload')
-    await expect(stuckItem).toContainText('since')
+    // The age sits beside the row; the start time in UTC is its tooltip
+    await expect(stuckItem.getByTestId('anomaly-age')).toHaveText(/ago$/)
+    await expect(stuckItem.getByTestId('anomaly-age')).toHaveAttribute(
+      'title',
+      /^Since \d\d:\d\d UTC$/,
+    )
 
     await expect(item(page, 'interrupted').locator('[data-anomaly-flag]')).toHaveText('Interrupted')
-    await expect(item(page, 'interrupted').getByTestId('anomaly-explanation')).toHaveText(
-      'media-gpu-1 shut down while this task was running; no result seen since.',
-    )
+    await expect(
+      item(page, 'interrupted').getByTestId('anomaly-facts').locator('> span'),
+    ).toHaveText(['Worker media-gpu-1', 'Cause Shut down'])
     await expect(item(page, 'unregistered').first().locator('[data-anomaly-flag]')).toHaveText(
       'Unregistered',
     )
@@ -111,17 +119,15 @@ test.describe('Anomalies page', () => {
   test('an unregistered name with a similar name asks if it was renamed', async ({ page }) => {
     await open(page, [renamed, plainUnregistered])
     await expect(
-      item(page, 'unregistered', 'sync_invoices_v2').getByTestId('anomaly-explanation'),
-    ).toHaveText(
-      '6 tasks PENDING; no online worker registers this name (renamed from billing.tasks.sync_invoices?).',
-    )
+      item(page, 'unregistered', 'sync_invoices_v2').getByTestId('anomaly-facts').locator('> span'),
+    ).toHaveText(['Pending 6 tasks', 'Renamed from billing.tasks.sync_invoices'])
   })
 
   test('an unregistered name without a similar name has no rename hint', async ({ page }) => {
     await open(page, [renamed, plainUnregistered])
-    const explanation = item(page, 'unregistered', 'send_digest').getByTestId('anomaly-explanation')
-    await expect(explanation).toHaveText('1 task PENDING; no online worker registers this name.')
-    await expect(explanation).not.toContainText('renamed')
+    const facts = item(page, 'unregistered', 'send_digest').getByTestId('anomaly-facts')
+    await expect(facts.locator('> span')).toHaveText(['Pending 1 task'])
+    await expect(facts).not.toContainText('Renamed')
   })
 
   test('the page has no orphaned kind', async ({ page }) => {
@@ -134,9 +140,7 @@ test.describe('Anomalies page', () => {
     await open(page, [stuck, renamed, fleet])
     const banner = page.getByTestId('fleet-banner')
     await expect(banner).toHaveCount(1)
-    await expect(banner.getByRole('heading')).toHaveText(
-      'No workers online: nothing can run the waiting tasks',
-    )
+    await expect(banner.getByRole('heading')).toHaveText('No workers online')
     await expect(banner).toContainText('14 tasks waiting and no worker is online to run them.')
     await expect(items(page)).toHaveCount(2)
     await expect(
@@ -145,8 +149,8 @@ test.describe('Anomalies page', () => {
     const bannerBox = await banner.boundingBox()
     const firstBox = await items(page).first().boundingBox()
     expect(bannerBox?.y).toBeLessThan(firstBox?.y ?? 0)
-    // The banner counts as one of the active anomalies
-    await expect(page.getByText('3 active')).toBeVisible()
+    // The banner counts as one of the anomalies: the sidebar badge says 3
+    await expect(badge(page).getByTestId('nav-badge')).toHaveText('3 anomalies')
   })
 
   test('with only the fleet item there is a banner and no empty state', async ({ page }) => {
@@ -159,10 +163,9 @@ test.describe('Anomalies page', () => {
   test('no anomalies shows the empty state', async ({ page }) => {
     await open(page, [])
     const empty = page.getByTestId('anomalies-empty')
-    await expect(empty).toHaveText('All clear.')
+    await expect(empty).toHaveText('No anomalies')
     await expect(empty.locator('svg')).toHaveCount(1)
     await expect(items(page)).toHaveCount(0)
-    await expect(page.getByText('0 active')).toBeVisible()
   })
 
   test('a failing endpoint says so instead of showing all clear', async ({ page }) => {
@@ -193,7 +196,7 @@ test.describe('Anomalies page', () => {
     )
     // The server sorts by `since`, oldest first; the fleet item is the newest, so it is the cut one
     await open(page, [...many, fleet])
-    await expect(page.getByTestId('anomalies-truncated')).toHaveText('Showing 500 of 502')
+    await expect(page.getByTestId('anomalies-truncated')).toHaveText('500 of 502')
     await expect(items(page)).toHaveCount(500)
     await expect(page.getByTestId('fleet-banner')).toContainText('14 tasks waiting')
   })
@@ -301,7 +304,7 @@ test.describe('Anomalies links', () => {
 test.describe('Anomalies badge', () => {
   test('counts every item, the fleet item included', async ({ page }) => {
     await open(page, [stuck, interrupted, renamed, fleet], '/flows')
-    await expect(badge(page)).toHaveText('Anomalies4')
+    await expect(badge(page).getByTestId('nav-badge')).toHaveText('4 anomalies')
   })
 
   test('is absent with no anomalies', async ({ page }) => {
@@ -368,9 +371,9 @@ test.describe('Task page callout', () => {
       [{ ...stuck, p95_ms: null, runtime_samples: null }],
       `/tasks/${stuckTask.task_id}`,
     )
-    await expect(page.getByTestId('anomaly-callout').getByRole('heading')).toHaveText(
-      'Stuck: running past its limit',
-    )
+    await expect(page.getByTestId('anomaly-callout').getByRole('heading')).toHaveText('Stuck')
+    // With no p95 there is no usual: the sentence names the limit, not a p95
+    await expect(page.getByTestId('anomaly-callout')).not.toContainText('p95')
   })
 
   test('a stuck task shows the callout, the flag in the header and a worker link', async ({
@@ -378,11 +381,14 @@ test.describe('Task page callout', () => {
   }) => {
     await open(page, [stuck], `/tasks/${stuckTask.task_id}`)
     const callout = page.getByTestId('anomaly-callout')
-    await expect(callout.getByRole('heading')).toHaveText('Stuck: running far longer than usual')
+    await expect(callout.getByRole('heading')).toHaveText('Stuck')
     await expect(callout).toContainText(
       'No result seen for 41m on media-gpu-2; the limit for this task is 1h 6m (p95 22m over 12 runs).',
     )
-    await expect(callout).toContainText('Since')
+    await expect(callout.getByTestId('anomaly-age')).toHaveAttribute(
+      'title',
+      /^Since \d\d:\d\d UTC$/,
+    )
     await expect(page.getByTestId('task-header').locator('[data-anomaly-flag="stuck"]')).toHaveText(
       'Stuck',
     )
@@ -393,9 +399,7 @@ test.describe('Task page callout', () => {
   test('an interrupted task names the stopped worker', async ({ page }) => {
     await open(page, [interrupted], `/tasks/${lostTask.task_id}`)
     const callout = page.getByTestId('anomaly-callout')
-    await expect(callout.getByRole('heading')).toHaveText(
-      'Interrupted: the worker went away mid-task',
-    )
+    await expect(callout.getByRole('heading')).toHaveText('Interrupted')
     await expect(callout).toContainText('media-gpu-1 shut down while this task was running')
   })
 
@@ -409,7 +413,7 @@ test.describe('Task page callout', () => {
     api.addTask(pending)
     await page.goto(`/tasks/${pending.task_id}`)
     const callout = page.getByTestId('anomaly-callout')
-    await expect(callout.getByRole('heading')).toHaveText('Unregistered: no worker knows this task')
+    await expect(callout.getByRole('heading')).toHaveText('Unregistered')
     await expect(callout).toContainText('renamed from billing.tasks.sync_invoices?')
     await callout.getByRole('link', { name: 'Registry' }).click()
     await expect(page).toHaveURL(/\/registry$/)
@@ -431,7 +435,7 @@ test.describe('Anomalies requests', () => {
 
   test('the sidebar badge and the page both ask the workers', async ({ page }) => {
     const api = await open(page, [stuck], '/flows')
-    await expect(badge(page)).toHaveText('Anomalies1')
+    await expect(badge(page).getByTestId('nav-badge')).toHaveText('1 anomaly')
     expect(requests(api).map((u) => u.searchParams.get('refresh'))).toEqual([null])
     // Client-side navigation: the only new request is the list's own
     await badge(page).click()
@@ -443,7 +447,7 @@ test.describe('Anomalies requests', () => {
   test('polling continues every 30 s', async ({ page }) => {
     await page.clock.install()
     const api = await open(page, [stuck], '/flows')
-    await expect(badge(page)).toHaveText('Anomalies1')
+    await expect(badge(page).getByTestId('nav-badge')).toHaveText('1 anomaly')
     await page.clock.runFor(95_000)
     await expect.poll(() => requests(api).length).toBeGreaterThanOrEqual(4)
   })

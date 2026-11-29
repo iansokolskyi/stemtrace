@@ -4,7 +4,7 @@ import { Icon } from '@/components/Icon'
 import { poolUsage } from '@/components/workers/slots'
 import { WorkerStatus } from '@/components/workers/WorkerStatus'
 import { type Host, registeredTasks } from '@/components/workers/workers'
-import { formatAgo, formatDateTime, shortHost } from '@/utils/format'
+import { formatAgo, shortHost } from '@/utils/format'
 import { usePanel } from './PanelContext'
 import { BUTTON_PRIMARY, BUTTON_QUIET, Facts, type PanelData, Section } from './PanelParts'
 import { RunRows } from './RunRows'
@@ -26,7 +26,7 @@ function AllWorkers({ hosts }: { hosts: Host[] | undefined }): ReactElement {
     <>
       <Section>
         {hosts.length === 0 ? (
-          <p className="m-0 text-small text-muted">No workers registered.</p>
+          <p className="m-0 text-small text-muted">No workers</p>
         ) : (
           <ul className="m-0 list-none overflow-hidden rounded-[3px] p-0">
             {byTriage(hosts).map(({ hostname, leading }) => {
@@ -82,13 +82,7 @@ export function WorkerBody({ id, data }: { id: string; data: PanelData }): React
               <Icon name="x" size={16} />
             </span>
             <div>
-              <h4 className="m-0 text-body font-medium">
-                Offline since {formatAgo(worker.last_seen)}
-              </h4>
-              <p className="m-0 text-body">
-                Last seen {formatDateTime(worker.last_seen)}. Tasks that were running on it can show
-                as interrupted.
-              </p>
+              <h4 className="m-0 text-body font-medium">Offline</h4>
             </div>
           </div>
         </Section>

@@ -12,8 +12,8 @@ import { createSuccessTask } from './fixtures/mock-data'
 const isRealMode = process.env.E2E_MODE === 'real'
 
 const rows = (page: Page): Locator => page.getByTestId('flow-row')
-const subtitle = (page: Page): Locator =>
-  page.getByRole('heading', { level: 1 }).locator('xpath=following-sibling::p')
+/** The page header: the title and nothing else (R2: no count or window sentence beside it). */
+const header = (page: Page): Locator => page.getByRole('heading', { level: 1 }).locator('xpath=..')
 
 /** The query of every GET /api/graphs list request, in order. */
 function recordGraphLists(page: Page): Record<string, string>[] {
@@ -67,7 +67,7 @@ test.describe('Flows list - mocked flows', () => {
     api.addTasks(flowListRoots())
   })
 
-  test('each row says its state, title, summary, root and age', async ({ page }) => {
+  test('each row says its state, title, tags, root and age', async ({ page }) => {
     await page.goto('/flows')
     await expect(rows(page)).toHaveCount(FLOW_ROWS.length)
     for (const [index, expected] of FLOW_ROWS.entries()) {
@@ -76,7 +76,7 @@ test.describe('Flows list - mocked flows', () => {
       expect(await lines(row), expected.taskId).toEqual([
         expected.stateWord,
         expected.title,
-        ...(expected.summary ? [expected.summary] : []),
+        ...expected.tags,
         'root',
         // The module path, then the last segment, as two lines: the name is two spans
         ...expected.rootName.split(/(?<=\.)(?=[^.]+$)/),
@@ -95,7 +95,7 @@ test.describe('Flows list - mocked flows', () => {
     expect(variants).toEqual(['loud', 'quiet', 'quiet', 'loud'])
   })
 
-  test('a flow with no summary shows the root state and no summary line', async ({ page }) => {
+  test('a flow with no summary shows the root state and no tags', async ({ page }) => {
     await page.goto('/flows')
     const row = rows(page).nth(3)
     await expect(row.locator('[data-state]')).toHaveAttribute('data-state', 'RETRY')
@@ -103,26 +103,10 @@ test.describe('Flows list - mocked flows', () => {
     await expect(row).not.toContainText('failed')
   })
 
-  test('the header counts the flows in the window, with separators', async ({ page }) => {
+  test('the header holds the title only, with no count of flows', async ({ page }) => {
     await page.goto('/flows')
-    await expect(subtitle(page)).toHaveText('4 flows in the retention window')
-  })
-
-  test('the header formats the total from the API with separators', async ({ page }) => {
-    await page.route(/\/api\/graphs(\?|$)/, async (route) => {
-      const [only] = flowListRoots()
-      await route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          graphs: [{ ...only, children: [] }],
-          total: 1204,
-          limit: 50,
-          offset: 0,
-        }),
-      })
-    })
-    await page.goto('/flows')
-    await expect(subtitle(page)).toHaveText('1,204 flows in the retention window')
+    await expect(rows(page)).toHaveCount(FLOW_ROWS.length)
+    await expect(header(page)).toHaveText('Flows')
   })
 
   test('a row is a link to its flow, reached by Tab and opened by Enter', async ({ page }) => {
@@ -155,15 +139,15 @@ test.describe('Flows list - mocked flows', () => {
     expect(overflow.scroll).toBeLessThanOrEqual(overflow.client)
   })
 
-  test('shows the empty state, and says so when dates are the window', async ({ page }) => {
+  test('shows the same short empty state with and without dates', async ({ page }) => {
     const api = await setupMockApi(page, { useDefaults: false })
     api.clearTasks()
     await page.goto('/flows')
-    await expect(page.getByText('No flows yet.', { exact: true })).toBeVisible()
-    await expect(subtitle(page)).toHaveText('0 flows in the retention window')
+    await expect(page.getByText('No flows', { exact: true })).toBeVisible()
+    await expect(header(page)).toHaveText('Flows')
 
     await page.goto('/flows?from_date=2026-10-01')
-    await expect(page.getByText('No flows in this time window.', { exact: true })).toBeVisible()
+    await expect(page.getByText('No flows', { exact: true })).toBeVisible()
   })
 
   test('a failed request says so', async ({ page }) => {
@@ -207,7 +191,6 @@ test.describe('Flows list - no time range', () => {
   test('explicit dates are still sent, alone', async ({ page }) => {
     const lists = await open(page, '/flows?range=1h&from_date=2026-10-01&to_date=2026-10-02')
     expect(lists[0]).toEqual({ ...PAGE, from_date: '2026-10-01', to_date: '2026-10-02' })
-    await expect(subtitle(page)).toHaveText('4 flows in this time window')
   })
 
   test('one explicit date is sent alone', async ({ page }) => {
@@ -256,7 +239,6 @@ test.describe('Flows list - paging and live updates', () => {
     await rows(page).last().scrollIntoViewIfNeeded()
     await expect(rows(page)).toHaveCount(60)
     expect(lists.map((query) => query.offset)).toEqual([undefined, '50'])
-    await expect(subtitle(page)).toHaveText('60 flows in the retention window')
   })
 
   test('shows a new flow by polling while the socket is down', async ({ page }) => {
@@ -275,6 +257,5 @@ test.describe('Flows list - paging and live updates', () => {
     api.addTask(chord)
     // The page polls every 5 s
     await expect(rows(page)).toHaveCount(2, { timeout: 15_000 })
-    await expect(subtitle(page)).toHaveText('2 flows in the retention window')
   })
 })

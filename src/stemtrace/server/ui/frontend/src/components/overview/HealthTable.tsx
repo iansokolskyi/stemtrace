@@ -31,7 +31,6 @@ interface HealthTableProps {
   /** Runs per bucket by state for each group; none for All or when the server cannot split. */
   series: GroupTimeseriesResponse | undefined
   within: string | undefined
-  windowWords: string | undefined
 }
 
 function groupSpark(series: GroupTimeseriesResponse | undefined, group: string): number[] {
@@ -47,13 +46,7 @@ function groupSpark(series: GroupTimeseriesResponse | undefined, group: string):
  * in the triage panel and expanding to its tasks (a task opens its runs). Problem rows are
  * tinted and carry an icon, so colour is never the only signal.
  */
-export function HealthTable({
-  stats,
-  view,
-  series,
-  within,
-  windowWords,
-}: HealthTableProps): ReactElement {
+export function HealthTable({ stats, view, series, within }: HealthTableProps): ReactElement {
   const panel = usePanel()
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
 
@@ -78,23 +71,20 @@ export function HealthTable({
         <h2 id="h-health" className="text-title font-semibold">
           Task health by group
         </h2>
-        <span className="min-h-4 text-small text-muted">{windowWords ?? 'all runs held'}</span>
       </div>
       {view.phase === 'error' ? (
         <LoadError what="the task health" view={view} />
       ) : !stats ? (
         <p className="m-0 px-4 pt-2 pb-4 text-small text-muted">Loading task health…</p>
       ) : groups.length === 0 ? (
-        <p className="m-0 px-4 pt-2 pb-4 text-small text-muted">
-          No runs{windowWords ? ` in ${windowWords}` : ''}.
-        </p>
+        <p className="m-0 px-4 pt-2 pb-4 text-small text-muted">No runs</p>
       ) : (
         <div className="overflow-x-auto">
           <table aria-label="Task health by group" className="w-full min-w-[640px] border-collapse">
             <thead>
               <tr>
                 <th scope="col" className={TH}>
-                  Group and task
+                  Task
                 </th>
                 <th scope="col" className={clsx(TH, NUM)}>
                   Runs

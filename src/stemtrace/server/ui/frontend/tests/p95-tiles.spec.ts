@@ -92,7 +92,7 @@ test.describe('p95 tiles', () => {
       els.map((el) => el.querySelector('span')?.textContent ?? ''),
     )
     expect(labels).toEqual([
-      'Runs / min',
+      'Runs per min',
       'Failure rate',
       'p95 runtime',
       'p95 queue wait',
@@ -136,8 +136,8 @@ test.describe('p95 tiles', () => {
     const t = runtimeTile(page)
     await expect(t).toContainText('1.7s')
     // 1680 / 1200 = 1.4 exactly: the warn threshold
-    await expect(t).toContainText('Above baseline: +40%')
-    await expect(t).toContainText('earlier: 1.2s')
+    await expect(t.locator('[title="Above baseline: +40%"]')).toHaveText('+40%')
+    await expect(t).toContainText('Earlier 1.2s')
     await expect(t).toHaveAttribute('data-grade', 'warn')
     await expect(t.locator('polyline')).toHaveCount(1)
     const points = await t.locator('polyline').getAttribute('points')
@@ -151,14 +151,14 @@ test.describe('p95 tiles', () => {
     ).toBe(true)
   })
 
-  test('the p95 queue wait tile reads its own field and says In baseline within it', async ({
+  test('the p95 queue wait tile reads its own field and shows no note within it', async ({
     page,
   }) => {
     await openOverview(page)
     const t = waitTile(page)
     await expect(t).toContainText('340ms')
-    await expect(t).toContainText('In baseline')
-    await expect(t).toContainText('earlier: 280ms')
+    await expect(t.locator('span.line-clamp-3')).toHaveText('')
+    await expect(t).toContainText('Earlier 280ms')
     await expect(t).toHaveAttribute('data-grade', 'ok')
   })
 
@@ -182,7 +182,7 @@ test.describe('p95 tiles', () => {
       })
       const t = which === 'runtime' ? runtimeTile(page) : waitTile(page)
       await expect(t).toHaveAttribute('data-grade', grade)
-      if (grade === 'bad') await expect(t).toContainText('Well above baseline')
+      if (grade === 'bad') await expect(t.locator('[title^="Well above baseline"]')).toHaveCount(1)
     })
   }
 
@@ -205,22 +205,22 @@ test.describe('p95 tiles', () => {
       await expect(t).toContainText('5.0s')
       if (graded) {
         await expect(t).toHaveAttribute('data-grade', 'bad')
-        await expect(t).toContainText('earlier: 1.0s')
+        await expect(t).toContainText('Earlier 1.0s')
       } else {
         await expect(t).toHaveAttribute('data-grade', 'ok')
-        await expect(t).not.toContainText('baseline')
-        await expect(t).toContainText(`from ${samples} runs`)
-        await expect(t).not.toContainText('earlier')
+        await expect(t.locator('[title*="baseline"]')).toHaveCount(0)
+        await expect(t.getByText(`${samples} runs`, { exact: true })).toBeVisible()
+        await expect(t).not.toContainText('Earlier')
       }
     })
   }
 
-  test('a single sample says "from 1 run"', async ({ page }) => {
+  test('a single sample says "1 run"', async ({ page }) => {
     await openOverview(page, (s) => {
       p95Of(s).runtime = pct(900, null, 1, 0)
     })
-    await expect(runtimeTile(page)).toContainText('from 1 run')
-    await expect(runtimeTile(page)).not.toContainText('from 1 runs')
+    await expect(runtimeTile(page).getByText('1 run', { exact: true })).toBeVisible()
+    await expect(runtimeTile(page).getByText('1 runs')).toHaveCount(0)
   })
 
   test('with range All the value shows and nothing is compared', async ({ page }) => {
@@ -228,9 +228,9 @@ test.describe('p95 tiles', () => {
     const t = runtimeTile(page)
     await expect(t).toContainText('1.7s')
     await expect(t).toHaveAttribute('data-grade', 'ok')
-    await expect(t).not.toContainText('baseline')
-    await expect(t).not.toContainText('earlier')
-    await expect(t).toContainText('from 480 runs')
+    await expect(t.locator('[title*="baseline"]')).toHaveCount(0)
+    await expect(t).not.toContainText('Earlier')
+    await expect(t.getByText('480 runs', { exact: true })).toBeVisible()
   })
 
   test('with no samples the tiles say No data and keep their size', async ({ page }) => {
@@ -243,9 +243,7 @@ test.describe('p95 tiles', () => {
       p95.queue_wait_series = p95.queue_wait_series.map(() => null)
     })
     await expect(runtimeTile(page)).toContainText('No data')
-    await expect(runtimeTile(page)).toContainText('No finished runs with a runtime')
     await expect(waitTile(page)).toContainText('No data')
-    await expect(waitTile(page)).toContainText('No runs with a measured wait')
     await expect(runtimeTile(page).locator('polyline')).toHaveCount(0)
     const heights = await tilesOf(page)
       .locator('> *')
@@ -295,18 +293,23 @@ test.describe('p95 tiles', () => {
       })
       const t = runtimeTile(page)
       await expect(t).toHaveAttribute('data-grade', grade)
-      await expect(t).toContainText(`earlier: ${baseline}ms`)
-      if (grade === 'ok' && value >= baseline) await expect(t).not.toContainText('baseline')
-      if (grade === 'warn') await expect(t).toContainText('Above baseline')
+      await expect(t).toContainText(`Earlier ${baseline}ms`)
+      if (grade === 'ok' && value >= baseline) {
+        await expect(t.locator('[title*="baseline"]')).toHaveCount(0)
+      }
+      if (grade === 'warn') await expect(t.locator('[title^="Above baseline"]')).toHaveCount(1)
     })
   }
 
-  test('a tile flagged below its baseline reads "Below baseline: -N%"', async ({ page }) => {
+  test('a tile flagged below its baseline reads "-N%" with the words in its tooltip', async ({
+    page,
+  }) => {
     await openOverview(page, (s) => {
       // 5.5 / 8 = 0.69: a fall of 31%, past the 1.4 factor either way
       s.overview.runs_per_minute = [5.5, 8]
     })
-    await expect(tile(page, /^Runs \/ min/)).toContainText('Below baseline: \u221231%')
+    const note = tile(page, /^Runs per min/).locator('[title="Below baseline: \u221231%"]')
+    await expect(note).toHaveText('\u221231%')
   })
 
   test('the tile shows the server window value, not a mean of the bucket p95s', async ({
@@ -388,8 +391,13 @@ test.describe('p95 tile click: the slowest runs first', () => {
     // Keyed runs by runtime; then the keyless ones, newest first, then task_id
     expect(await rowIds(page)).toEqual([id(2), id(3), id(1), id(4), id(5), id(6)])
     for (const i of [0, 1, 2]) await expect(uncounted(page, i)).toHaveCount(0)
-    for (const i of [3, 4, 5])
-      await expect(uncounted(page, i)).toHaveText('Not counted in the p95 runtime tile')
+    for (const i of [3, 4, 5]) {
+      await expect(uncounted(page, i)).toHaveText('Not counted')
+      await expect(uncounted(page, i)).toHaveAttribute(
+        'title',
+        'Not counted in the p95 runtime tile',
+      )
+    }
     // The Executions page has no slowest-first order, so the panel doesn't link to it
     await expect(page.getByRole('link', { name: 'Open in Executions' })).toHaveCount(0)
   })
@@ -451,7 +459,11 @@ test.describe('p95 tile click: the slowest runs first', () => {
     expect(await rowIds(page)).toEqual([id(1), id(4), id(3), id(2), id(5), id(6)])
     for (const i of [0, 1, 2, 3]) await expect(uncounted(page, i)).toHaveCount(0)
     await expect(panelRows(page).nth(4)).toContainText('5.0s')
-    await expect(uncounted(page, 4)).toHaveText('Not counted in the p95 queue wait tile')
+    await expect(uncounted(page, 4)).toHaveText('Not counted')
+    await expect(uncounted(page, 4)).toHaveAttribute(
+      'title',
+      'Not counted in the p95 queue wait tile',
+    )
     await expect(uncounted(page, 5)).toHaveCount(1)
   })
 
@@ -460,7 +472,7 @@ test.describe('p95 tile click: the slowest runs first', () => {
   }) => {
     await open(page)
     await runtimeTile(page).click()
-    await expect(page.getByTestId('triage-panel')).toContainText('Slowest runtime first')
+    await expect(page.getByTestId('triage-panel')).toContainText('Slowest first')
     // The value the app reads: the URL's raw parameter decoded once, as the router does
     const raw = /[?&]panel=([^&]*)/.exec(new URL(page.url()).search)?.[1] ?? ''
     const panel = decodeURIComponent(raw)
@@ -510,7 +522,8 @@ test.describe('p95 tile click: the slowest runs first', () => {
     const first = await rowIds(page)
     // Slowest first: the largest runtime is the last id
     expect(first[0]).toBe('bbbb0099-0000-0000-0000-000000000000')
-    await page.getByRole('button', { name: /Show 40 more of 100/ }).click()
+    await expect(page.getByTestId('runs-shown')).toHaveText('40 of 100')
+    await page.getByRole('button', { name: 'Show 40 more' }).click()
     await expect(panelRows(page)).toHaveCount(80)
     const grown = await rowIds(page)
     expect(grown.slice(0, 40)).toEqual(first)

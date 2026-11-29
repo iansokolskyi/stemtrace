@@ -369,13 +369,19 @@ test.describe('inspector', () => {
 
     const panel = inspector(page)
     await expect(panel).toContainText('Chord')
-    await expect(panel.getByText('48 tasks: 47 succeeded, 1 failed')).toBeVisible()
-    await expect(
-      panel.getByText('Not run: Chord header failed: 1 of 48 tasks failed'),
-    ).toBeVisible()
-    await panel.getByRole('button', { name: 'Expand all 48 members' }).click()
+    // Counts are tags, one element each, and a callback that did not run says why in two
+    await expect(panel.getByTestId('inspector-members').locator('> span')).toHaveText([
+      '48 tasks',
+      '1 failed',
+    ])
+    await expect(panel.getByTestId('inspector-not-run').locator('> span')).toHaveText([
+      'Not run',
+      'Header failed',
+      '1 of 48',
+    ])
+    await panel.getByRole('button', { name: 'Expand 48' }).click()
     await expect(flowContainerMembers(page)).toHaveCount(48)
-    await expect(panel.getByRole('button', { name: 'Collapse members' })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Collapse', exact: true })).toBeVisible()
   })
 
   test('shows a container with no collapse button when it has few members', async ({ page }) => {
@@ -384,6 +390,26 @@ test.describe('inspector', () => {
     await flowNode(page, 'g').click({ position: { x: 10, y: 10 } })
 
     await expect(inspector(page).getByRole('button', { name: /members/ })).toHaveCount(0)
+  })
+})
+
+test.describe('header tags', () => {
+  test('a failed chord shows the task count, the failures and the callback as tags', async ({
+    page,
+  }) => {
+    await openFlow(page, failedChord())
+    await expect(page.getByTestId('flow-tags').locator('> span')).toHaveText([
+      '48 tasks',
+      '1 failed',
+      'Callback not run',
+    ])
+    // A sentence of joined clauses is gone from the header
+    await expect(page.getByRole('heading', { level: 1 }).locator('xpath=../p')).toHaveCount(0)
+  })
+
+  test('a flow with no failure and a callback that ran shows the count alone', async ({ page }) => {
+    await openFlow(page, longChain(3))
+    await expect(page.getByTestId('flow-tags').locator('> span')).toHaveText(['3 tasks'])
   })
 })
 
@@ -436,8 +462,13 @@ test.describe('callback not run', () => {
       const box = page.getByTestId('flow-not-run')
       await expect(box).toHaveCount(1)
       await expect(box).toContainText('not run')
-      await expect(box).toContainText(text.split(': ')[0])
-      await expect(box).toHaveAttribute('aria-label', `Callback not run, ${text}`)
+      await expect(box).toContainText(
+        text.startsWith('Chord header failed')
+          ? 'Header failed'
+          : text.replace('Chord header', 'Header'),
+      )
+      await expect(box).toHaveAttribute('aria-label', 'Callback not run')
+      await expect(box).toHaveAttribute('aria-description', text)
       await expect(box.locator('svg')).toHaveCount(1)
       const edge = page.locator(
         `[data-testid="flow-edge"][data-to="${graph.root_id}:not-run"] path`,
@@ -452,9 +483,10 @@ test.describe('callback not run', () => {
     await openFlow(page, graph)
 
     await expect(page.getByTestId('flow-not-run')).toHaveAttribute(
-      'aria-label',
-      'Callback not run, Chord header revoked',
+      'aria-description',
+      'Chord header revoked',
     )
+    await expect(page.getByTestId('flow-not-run')).toContainText('Header revoked')
   })
 
   test('chooses the chord when the box is chosen', async ({ page }) => {
@@ -464,7 +496,7 @@ test.describe('callback not run', () => {
     await page.getByTestId('flow-not-run').click()
 
     await expect(flowNode(page, graph.root_id)).toHaveAttribute('aria-pressed', 'true')
-    await expect(inspector(page)).toContainText('Not run: Chord header failed')
+    await expect(inspector(page)).toContainText('Header failed')
   })
 
   test('draws no box once the callback ran', async ({ page }) => {
