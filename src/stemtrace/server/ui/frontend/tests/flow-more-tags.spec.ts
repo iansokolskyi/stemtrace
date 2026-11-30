@@ -12,8 +12,8 @@ import { setupMockApi } from './fixtures/mock-api'
 
 test.skip(process.env.E2E_MODE === 'real', 'Mock-only test')
 
-async function openFlow(page: Page, graph: FlowGraph): Promise<void> {
-  await page.setViewportSize({ width: 1280, height: 900 })
+async function openFlow(page: Page, graph: FlowGraph, width = 1280): Promise<void> {
+  await page.setViewportSize({ width, height: 900 })
   await setupMockApi(page, { useDefaults: false })
   await serveFlow(page, graph)
   await page.routeWebSocket(/\/ws$/, (ws) => ws.close())
@@ -76,3 +76,56 @@ test('the row keeps every hidden state in its accessible name', async ({ page })
     /^\+12 more, 9 succeeded, 2 running, 1 revoked/,
   )
 })
+
+/** The boxes of `locator`'s matches. */
+async function boxesOf(
+  locator: Locator,
+): Promise<{ x: number; y: number; w: number; h: number }[]> {
+  return locator.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.x, y: r.y, w: r.width, h: r.height }
+    }),
+  )
+}
+
+const overlaps = (
+  a: { x: number; y: number; w: number; h: number },
+  b: { x: number; y: number; w: number; h: number },
+): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+
+// A 15-member group whose members start within 70 ms of each other and run 1.9 s: the hidden
+// members' bar starts at the flow start, where the plot begins
+for (const [name, states, width] of [
+  ['all succeeded', {}, 1280],
+  ['mixed states', MIXED, 1280],
+  ['four severe states', { 3: 'FAILURE', 4: 'RETRY', 5: 'REVOKED', 6: 'STARTED' }, 1280],
+  ['narrow label column', { 3: 'FAILURE', 4: 'RETRY', 5: 'REVOKED', 6: 'STARTED' }, 700],
+] as const) {
+  test(`the Timeline row's tags stay out of the plot: ${name}`, async ({ page }) => {
+    const nodes = group(15, states, 'GROUP')
+    for (const entry of Object.values(nodes)) {
+      if (entry.task_id === 'g') continue
+      const index = Number(entry.task_id.slice(1))
+      entry.first_seen = new Date(Date.UTC(2026, 0, 1, 0, 0, 0, index * 5)).toISOString()
+      entry.last_updated = new Date(Date.UTC(2026, 0, 1, 0, 0, 1, 900)).toISOString()
+      entry.queue_wait_ms = 0
+      entry.runtime_ms = 1900 - index * 5
+      entry.total_runtime_ms = entry.runtime_ms
+    }
+    await openFlow(page, { root_id: 'g', nodes }, width)
+    const timeline = page.getByRole('region', { name: 'Timeline' })
+    const marks = timeline.locator('.gantt-run, .gantt-wait, .gantt-sched')
+    const hiddenBar = ganttRow(page).locator('.gantt-run')
+    await expect(hiddenBar).toHaveCount(1)
+    const tags = await boxesOf(ganttRow(page).getByTestId('more-tag'))
+    expect(tags.length).toBeGreaterThan(0)
+    const bars = await boxesOf(marks)
+    // The plot starts where the row's rule does
+    const [rule] = await boxesOf(ganttRow(page).locator('.gantt-rl'))
+    for (const tag of tags) {
+      expect(tag.x + tag.w).toBeLessThanOrEqual(rule.x)
+      for (const bar of bars) expect(overlaps(tag, bar), JSON.stringify({ tag, bar })).toBe(false)
+    }
+  })
+}

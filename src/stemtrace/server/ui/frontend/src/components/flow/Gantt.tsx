@@ -347,6 +347,10 @@ function GanttRow({
   }
   const room = Math.floor((labelW - 36 - indent - (critical ? 70 : 0)) / CHAR_W)
   const mid = y + ROW_H / 2
+  // A "+N more" row's tags follow its label inside the label column: the plot starts at
+  // `labelW + 8` and the hidden members' bar may start right there.
+  const tagsLeft = 30 + indent + label.length * CHAR_W + 8
+  const tagsRight = labelW - 6 - (critical ? 70 : 0)
   const run = bar?.hasRun ? bar : null
   const runX = run ? x(run.runFrom) : 0
   const runW = run ? Math.max(x(run.end) - runX, MIN_BAR_W) : 0
@@ -445,9 +449,9 @@ function GanttRow({
       {row.kind === 'more' && (
         <MoreTags
           counts={counts}
-          x={labelW + 16}
+          x={tagsLeft}
           y={y + 6}
-          room={Math.max(width - labelW - 40, 0)}
+          room={Math.max(tagsRight - tagsLeft, 0)}
           className="gantt-tag"
         />
       )}
