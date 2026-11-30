@@ -12,7 +12,8 @@ import { IconGlyph } from '@/components/Icon'
 import { stateLook } from '@/components/StatusChip'
 import { formatSpan } from '@/utils/format'
 import { activate, shortNamesOf, toneOf, truncate } from './flowFacts'
-import { type FlowLayout, lastNameSegment } from './layoutFlow'
+import { type FlowLayout, lastNameSegment, type StateCount } from './layoutFlow'
+import { MoreTags } from './MoreTags'
 import { type Bar, MAX_DEPTH, type Timeline, type TimelineRow } from './timeline'
 
 const ROW_H = 24
@@ -222,6 +223,7 @@ export function Gantt({
                 label={rowLabel(row, nodes, placed, shortNames)}
                 mono={rowMono(row, placed)}
                 detail={detailOf(row, layout)}
+                counts={countsOf(row, layout)}
                 selected={row.kind !== 'more' && selectedId === row.id}
                 hatchRun={hatchRun}
                 hatchTries={hatchTries}
@@ -271,6 +273,11 @@ function rowLabel(
   return shortNames.get(node.name) ?? lastNameSegment(node.name)
 }
 
+/** The hidden members' states, for the tags of a "+N more" row. */
+function countsOf(row: TimelineRow, layout: FlowLayout): StateCount[] {
+  return layout.more.find((b) => b.containerId === row.id && b.kind === 'more')?.stateCounts ?? []
+}
+
 /** The words after the label: a "+N more" row's summary, a not-run row's reason. */
 function detailOf(row: TimelineRow, layout: FlowLayout): string {
   if (row.kind === 'more') {
@@ -290,6 +297,8 @@ interface GanttRowProps {
   label: string
   mono: boolean
   detail: string
+  /** The hidden members' states, for a "+N more" row. */
+  counts: StateCount[]
   selected: boolean
   hatchRun: string
   hatchTries: string
@@ -307,6 +316,7 @@ function GanttRow({
   label,
   mono,
   detail,
+  counts,
   selected,
   hatchRun,
   hatchTries,
@@ -431,6 +441,15 @@ function GanttRow({
             {elapsedWords(bar)}
           </text>
         </>
+      )}
+      {row.kind === 'more' && (
+        <MoreTags
+          counts={counts}
+          x={labelW + 16}
+          y={y + 6}
+          room={Math.max(width - labelW - 40, 0)}
+          className="gantt-tag"
+        />
       )}
       {row.kind === 'notRun' && (
         <>

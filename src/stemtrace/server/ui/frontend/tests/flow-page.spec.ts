@@ -460,7 +460,10 @@ test.describe('many members', () => {
     await expect(flowNode(page, 'm3')).toHaveCount(0)
     const more = page.getByTestId('flow-more')
     await expect(more).toContainText('+44 more')
-    await expect(more).toContainText('all succeeded')
+    // one tag per hidden state: the icon and the count, nothing else
+    await expect(more.getByTestId('more-tag')).toHaveCount(1)
+    await expect(more.getByTestId('more-tag')).toHaveAttribute('data-state', 'SUCCESS')
+    await expect(more.getByTestId('more-tag').locator('text')).toHaveText('44')
     await expect(flowContainers(page)).toHaveCount(1)
 
     await more.click()

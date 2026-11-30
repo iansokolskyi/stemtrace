@@ -99,6 +99,8 @@ export interface PlacedMore {
   summary: string
   /** The same, one part per state (`more` only). */
   summaryParts: string[]
+  /** One entry per hidden state, most common first (`more` only): the block's and the row's tags. */
+  stateCounts: StateCount[]
   seq: number
 }
 
@@ -185,6 +187,19 @@ export function describeStateParts(states: readonly string[]): string[] {
   return [...counts]
     .sort((a, b) => b[1] - a[1])
     .map(([state, count]) => `${count} ${STATE_WORDS[state] ?? state.toLowerCase()}`)
+}
+
+/** One state of a set of tasks and how many are in it. */
+export interface StateCount {
+  state: string
+  count: number
+}
+
+/** The states of a set of tasks, most common first; a state with no task is not listed. */
+export function countStates(states: readonly string[]): StateCount[] {
+  const counts = new Map<string, number>()
+  for (const state of states) counts.set(state, (counts.get(state) ?? 0) + 1)
+  return [...counts].map(([state, count]) => ({ state, count })).sort((a, b) => b.count - a.count)
 }
 
 /** "all succeeded", or "47 succeeded, 1 failed": the parts in one string, for a screen reader. */
@@ -515,6 +530,7 @@ export function layoutFlow(
           hiddenIds: item.more.flat(),
           summary: describeStates(states),
           summaryParts: describeStateParts(states),
+          stateCounts: countStates(states),
           seq: seq++,
         })
       } else {
@@ -529,6 +545,7 @@ export function layoutFlow(
           hiddenIds: [],
           summary: '',
           summaryParts: [],
+          stateCounts: [],
           seq: seq++,
         })
       }

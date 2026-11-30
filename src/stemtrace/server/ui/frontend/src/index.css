@@ -165,6 +165,12 @@ body {
 .gantt-axis text.gantt-m {
   fill: var(--muted);
 }
+.gantt .gantt-tag {
+  color: var(--muted);
+}
+.gantt .gantt-tag text {
+  fill: var(--muted);
+}
 .gantt text.gantt-cp {
   font-weight: 500;
 }

@@ -13,6 +13,7 @@ import {
   truncate,
 } from './flowFacts'
 import { type FlowLayout, lastNameSegment, type PlacedContainer } from './layoutFlow'
+import { MoreTags } from './MoreTags'
 import { trackPath } from './trackPath'
 
 interface FlowDiagramProps {
@@ -27,6 +28,9 @@ interface FlowDiagramProps {
   /** The box scrolled, whatever the cause: the page tells its own scrolls from the reader's. */
   onScroll: () => void
 }
+
+/** Where a block's tags start: after its `+N more` text (12 px, medium) and a gap. */
+const tagsLeft = (hidden: number): number => 12 + `+${hidden} more`.length * 6.8 + 8
 
 type Item =
   | { kind: 'task'; seq: number; id: string }
@@ -205,10 +209,17 @@ export function FlowDiagram({
                 />
                 <rect className="fb" width={block.w} height={block.h} rx={3} />
                 {block.kind === 'more' ? (
-                  <text x={12} y={21}>
-                    <tspan className="t1">+{block.hiddenCount} more</tspan>
-                    <tspan dx={8}>{truncate(block.summaryParts[0] ?? '', 14)}</tspan>
-                  </text>
+                  <>
+                    <text x={12} y={21}>
+                      <tspan className="t1">+{block.hiddenCount} more</tspan>
+                    </text>
+                    <MoreTags
+                      counts={block.stateCounts}
+                      x={tagsLeft(block.hiddenCount)}
+                      y={9}
+                      room={block.w - 28 - tagsLeft(block.hiddenCount)}
+                    />
+                  </>
                 ) : (
                   <text className="t1" x={12} y={21}>
                     Collapse

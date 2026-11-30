@@ -553,6 +553,11 @@ test.describe('layoutFlow: many members', () => {
     expect(layout.more[0]).toMatchObject({
       hiddenCount: 12,
       summary: '9 succeeded, 2 running, 1 revoked',
+      stateCounts: [
+        { state: 'SUCCESS', count: 9 },
+        { state: 'STARTED', count: 2 },
+        { state: 'REVOKED', count: 1 },
+      ],
     })
   })
 
