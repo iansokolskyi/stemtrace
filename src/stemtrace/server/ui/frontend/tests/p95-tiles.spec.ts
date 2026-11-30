@@ -272,8 +272,52 @@ test.describe('p95 tiles', () => {
       const p95 = p95Of(s)
       p95.runtime_series = p95.runtime_series.map((v, i) => (i === 5 ? v : null))
     })
-    await expect(runtimeTile(page).locator('circle')).toHaveCount(1)
+    await expect(runtimeTile(page).getByTestId('spark-dot')).toHaveCount(1)
     await expect(runtimeTile(page).locator('polyline')).toHaveCount(0)
+  })
+
+  test('a lone bucket dot stays round when the sparkline is wider than its viewBox', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await openOverview(page, (s) => {
+      const p95 = p95Of(s)
+      p95.runtime_series = p95.runtime_series.map((v, i) => (i === 5 ? v : null))
+    })
+    const svg = runtimeTile(page).locator('svg').last()
+    const box = await svg.boundingBox()
+    // Wider than the viewBox's 100 units, so a circle in user units would be stretched
+    expect(box?.width ?? 0).toBeGreaterThan(150)
+    const png = (await svg.screenshot({ animations: 'disabled' })).toString('base64')
+    const extent = await page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${data}`)).blob(),
+      )
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return null
+      ctx.drawImage(bitmap, 0, 0)
+      const { data: px, width, height } = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+      const bg = [px[0], px[1], px[2]]
+      let x0 = width
+      let x1 = -1
+      let y0 = height
+      let y1 = -1
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4
+          const far = [0, 1, 2].some((c) => Math.abs(px[i + c] - bg[c]) > 40)
+          if (!far) continue
+          x0 = Math.min(x0, x)
+          x1 = Math.max(x1, x)
+          y0 = Math.min(y0, y)
+          y1 = Math.max(y1, y)
+        }
+      }
+      return x1 < 0 ? null : { w: x1 - x0 + 1, h: y1 - y0 + 1 }
+    }, png)
+    expect(extent).not.toBeNull()
+    expect(Math.abs((extent?.w ?? 0) - (extent?.h ?? 0))).toBeLessThanOrEqual(1)
   })
 
   // Rows of #324 round 1: a grade needs a baseline over 0 and a rise of at least 50 ms
@@ -283,8 +327,12 @@ test.describe('p95 tiles', () => {
     [0, 0, 'ok'],
     [0, 80, 'ok'],
     [100, 160, 'warn'],
+    [100, 150, 'warn'],
     [20, 60, 'ok'],
     [100, 149, 'ok'],
+    // A fall is never flagged, and a rise from a 0 baseline has no ratio to grade
+    [200, 100, 'ok'],
+    [0, 500, 'ok'],
   ] as const
   for (const [baseline, value, grade] of FLOOR) {
     test(`p95 runtime ${value}ms against ${baseline}ms is ${grade}`, async ({ page }) => {
