@@ -246,9 +246,9 @@ def _best_hold_s(
 
 
 # Graph lists read a published snapshot of the flow order and times: their holds
-# copy nothing per root. Past the L2 cache a store's hold rises by a cache cost
-# that depends on the host (+0.01 ms from 30k to 60k roots here, +0.08 ms on CI
-# runners), so no fixed ratio fits every host. The bound is relative instead: the
+# copy nothing per root. Past the L2 cache a store's hold can rise by a cache cost
+# that depends on the host (CI runners showed up to +0.08 ms from 30k to 60k
+# roots), so no fixed ratio fits every host. The bound is relative instead: the
 # growth from 30k to 60k roots must stay under a share of what a copy of the
 # roots' keys grows by on the same host, measured in the same interleaved tries.
 GRAPH_SCANS = {
