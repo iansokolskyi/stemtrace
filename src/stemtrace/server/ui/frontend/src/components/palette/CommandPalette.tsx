@@ -153,7 +153,11 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
   function onKeyDown(event: KeyboardEvent): void {
     // A key that picks or cancels an IME candidate belongs to the IME, whichever key it is
     // (WebKit sends the committing key with isComposing already false, but keyCode 229)
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+      // Not for the palette, but not for the page behind it either (the drawer closes on Escape)
+      if (event.key === 'Escape') event.stopPropagation()
+      return
+    }
     if (event.key === 'Escape') {
       // Only this dialog closes: the drawer's own Escape listener must not see it
       event.stopPropagation()
