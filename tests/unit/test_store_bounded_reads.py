@@ -20,6 +20,7 @@ NOW = datetime(2026, 10, 18, 12, 0, tzinfo=timezone.utc)
 LIMIT = 50
 GRAPH_LIMIT = 2
 SMALL, BIG = 3_000, 20_000
+HOLD_TRIES = 9
 
 
 def _add_run(store: GraphStore, i: int) -> None:
@@ -63,14 +64,13 @@ def big_store() -> GraphStore:
     return _store(BIG)
 
 
-GRAPH_BIG = 60_000
+GRAPH_MID, GRAPH_BIG = 30_000, 60_000
 
 
-@pytest.fixture(scope="module")
-def many_roots_store() -> GraphStore:
+def _roots_store(count: int) -> GraphStore:
     """One event a root: the cheapest store with enough roots for a copy to show."""
-    store = GraphStore(max_nodes=GRAPH_BIG + 10_000)
-    for i in range(GRAPH_BIG):
+    store = GraphStore(max_nodes=count + 10_000)
+    for i in range(count):
         store.add_event(
             TaskEvent(
                 task_id=f"f{i}",
@@ -81,6 +81,16 @@ def many_roots_store() -> GraphStore:
         )
     gc.collect()
     return store
+
+
+@pytest.fixture(scope="module")
+def mid_roots_store() -> GraphStore:
+    return _roots_store(GRAPH_MID)
+
+
+@pytest.fixture(scope="module")
+def many_roots_store() -> GraphStore:
+    return _roots_store(GRAPH_BIG)
 
 
 class _CountingLock:
@@ -207,7 +217,9 @@ class _TimedLock:
         self._lock.release()
 
 
-def _best_hold_s(store: GraphStore, scan: Callable[[GraphStore], object]) -> float:
+def _best_hold_s(
+    store: GraphStore, scan: Callable[[GraphStore], object], *, tries: int = HOLD_TRIES
+) -> float:
     """The smallest total lock hold of one ``scan`` call over several tries (C work included)."""
     real = store._lock
     timed = _TimedLock(real)
@@ -216,7 +228,7 @@ def _best_hold_s(store: GraphStore, scan: Callable[[GraphStore], object]) -> flo
     gc_was_on = gc.isenabled()
     gc.disable()  # a collection inside a hold would time the whole heap
     try:
-        for _ in range(9):
+        for _ in range(tries):
             timed.holds.clear()
             scan(store)
             best = min(best, sum(timed.holds))
@@ -228,35 +240,67 @@ def _best_hold_s(store: GraphStore, scan: Callable[[GraphStore], object]) -> flo
 
 
 # Graph lists read a published snapshot of the flow order and times: their holds
-# copy nothing per root, so they get no slack. Task lists copy the run records
-# (a reference copy that grows with the store), so they get 2 ms.
+# copy nothing per root. Past the L2 cache a store's hold can rise by a cache cost
+# that depends on the host (CI runners showed up to +0.08 ms from 30k to 60k
+# roots), so no fixed ratio fits every host. The bound is relative instead: the
+# growth from 30k to 60k roots must stay under a share of what a copy of the
+# roots' keys grows by on the same host, measured in the same interleaved tries.
 GRAPH_SCANS = {
     "root_flows_unfiltered",
     "root_flows_from",
     "root_flows_to",
     "root_nodes_from",
 }
+GRAPH_COPY_SHARE = 0.4
+TASK_FACTOR, TASK_SLACK_S = 2.0, 0.003
+
+
+def _best_graph_costs(
+    reference: GraphStore, large: GraphStore, scan: Callable[[GraphStore], object]
+) -> tuple[float, float, float, float]:
+    """Best holds and best key copies of both stores, alternated each try so drift hits all four."""
+    best = [float("inf")] * 4
+    gc_was_on = gc.isenabled()
+    gc.disable()
+    try:
+        for _ in range(HOLD_TRIES):
+            for i, store in enumerate((reference, large)):
+                best[i] = min(best[i], _best_hold_s(store, scan, tries=1))
+                since = time.perf_counter()
+                list(store._graph.nodes)
+                best[2 + i] = min(best[2 + i], time.perf_counter() - since)
+    finally:
+        if gc_was_on:
+            gc.enable()
+    return best[0], best[1], best[2], best[3]
 
 
 @pytest.mark.parametrize("scan", SCANS)
-def test_scan_lock_hold_in_wall_clock_stays_near_the_small_stores(
+def test_scan_lock_hold_in_wall_clock_stays_near_the_smaller_store(
     scan: str,
     small_store: GraphStore,
     big_store: GraphStore,
+    mid_roots_store: GraphStore,
     many_roots_store: GraphStore,
 ) -> None:
     """C-level work (a sort, a copy) is invisible to the trace count; time it."""
     run = SCANS[scan]
-    graph = scan in GRAPH_SCANS
-    large, large_runs = (many_roots_store, GRAPH_BIG) if graph else (big_store, BIG)
+    if scan in GRAPH_SCANS:
+        run(mid_roots_store)
+        run(many_roots_store)
+        small, big, copy_small, copy_big = _best_graph_costs(
+            mid_roots_store, many_roots_store, run
+        )
+        allowed = GRAPH_COPY_SHARE * (copy_big - copy_small)
+        assert big - small <= allowed, (
+            f"{scan}: {small * 1000:.2f} ms at {GRAPH_MID}, {big * 1000:.2f} ms at "
+            f"{GRAPH_BIG}; a key copy grows {(copy_big - copy_small) * 1000:.2f} ms"
+        )
+        return
     run(small_store)
-    run(large)
-
+    run(big_store)
     small = _best_hold_s(small_store, run)
-    big = _best_hold_s(large, run)
-
-    # 20x (graph) or 6.7x the runs: a reference copy grows, nothing else may.
-    slack = 0.0001 if graph else 0.003
-    assert big <= 2 * small + slack, (
-        f"{scan}: {small * 1000:.2f} ms at {SMALL}, {big * 1000:.2f} ms at {large_runs}"
+    big = _best_hold_s(big_store, run)
+    assert big <= TASK_FACTOR * small + TASK_SLACK_S, (
+        f"{scan}: {small * 1000:.2f} ms at {SMALL}, {big * 1000:.2f} ms at {BIG}"
     )
