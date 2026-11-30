@@ -21,7 +21,10 @@ function RootLayout() {
   return (
     <>
       <AppFrame>{sessionRejected ? <SessionRejectedNotice /> : <Outlet />}</AppFrame>
-      {import.meta.env.DEV && <TanStackRouterDevtools position="bottom-right" />}
+      {/* Not under automation (navigator.webdriver): its badge would sit in every screenshot */}
+      {import.meta.env.DEV && !navigator.webdriver && (
+        <TanStackRouterDevtools position="bottom-right" />
+      )}
     </>
   )
 }
