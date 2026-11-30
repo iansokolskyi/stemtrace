@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import type { TaskEvent } from '@/api/client'
+import { Tag } from '@/components/Tag'
 import { sortEventsChronologically } from '@/utils/events'
 import { Panel } from './Panel'
 
@@ -10,16 +11,32 @@ interface Line {
   value: unknown
 }
 
+/** What the worker's scrubber writes in place of a value (`library/scrubbing.py`, `FILTERED`). */
+const FILTERED = '"[Filtered]"'
+
 /** Mono key/value lines. The values are shown exactly as the API sent them (already scrubbed). */
 function Lines({ lines }: { lines: Line[] }): ReactElement {
   return (
     <dl className="m-0 grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 pt-2 pb-3.5 font-mono text-small">
-      {lines.map(({ id, key, value }) => (
-        <div key={id} className="contents">
-          <dt className="text-muted [overflow-wrap:anywhere]">{key}</dt>
-          <dd className="m-0 [overflow-wrap:anywhere]">{JSON.stringify(value)}</dd>
-        </div>
-      ))}
+      {lines.map(({ id, key, value }) => {
+        const text = JSON.stringify(value)
+        return (
+          <div key={id} className="contents">
+            <dt className="text-muted [overflow-wrap:anywhere]">{key}</dt>
+            <dd className="m-0 [overflow-wrap:anywhere]">
+              {text}
+              {text.includes(FILTERED) && (
+                <Tag
+                  className="ml-2 align-middle"
+                  title="The worker replaced a value before sending it"
+                >
+                  Scrubbed
+                </Tag>
+              )}
+            </dd>
+          </div>
+        )
+      })}
     </dl>
   )
 }
