@@ -24,6 +24,21 @@ const ENTITIES = {
   VerticalLine: '|', sol: '/', nbsp: ' ',
 }
 
+/** JSX text as React renders it: lines with a break are trimmed and empty ones dropped. */
+function jsxCollapsed(text) {
+  if (!text.includes('\n')) return text
+  const lines = text.split(/\r?\n/)
+  return lines
+    .map((line, i) => {
+      let out = line
+      if (i > 0) out = out.replace(/^\s+/, '')
+      if (i < lines.length - 1) out = out.replace(/\s+$/, '')
+      return out
+    })
+    .filter((line) => line !== '')
+    .join(' ')
+}
+
 /** The text a literal shows at runtime: JS escapes and HTML entities decoded. */
 function decoded(raw) {
   return raw
@@ -78,16 +93,21 @@ class Scanner {
   }
 
   check(raw, from, to, where) {
-    const content = decoded(raw)
-    // A JSX text node that is only a joiner sits between two expressions: `{a}{' '}/{' '}{b}`
-    const bare = where === 'JSX text' ? content.trim() : ''
-    const before = this.text.slice(Math.max(0, from - 12), from)
-    const after = this.text.slice(to, to + 12)
-    // A side is spaced by the node's own whitespace or by a `{' '}` sibling (escapes decoded)
-    const spacedBefore = /\s$/.test(content.replace(/\/\s*$/, '')) ||
-      /\{\s*(['"`])\s+\1\s*\}$/.test(decoded(before))
-    const spacedAfter = /^\s/.test(content.replace(/^\s*\//, '')) ||
-      /^\{\s*(['"`])\s+\1\s*\}/.test(decoded(after))
+    let content = decoded(raw)
+    // JSX drops whitespace on lines that hold a line break, so `{a}\n  /\n  {b}` renders `a/b`
+    if (where === 'JSX text') content = jsxCollapsed(content)
+    // A part that is only a joiner, between two expressions: a JSX text node (`{a}{' '}/{' '}{b}`)
+    // or a string child (`{a} {'/'} {b}`). A slash joins only with space on both sides.
+    const child = where === 'a string' ? this.expressionChild(from, to) : null
+    const bare = where === 'JSX text' || child ? content.trim() : ''
+    const outerFrom = child ? child[0] : from
+    const outerTo = child ? child[1] : to
+    const before = decoded(this.text.slice(Math.max(0, outerFrom - 12), outerFrom))
+    const after = decoded(this.text.slice(outerTo, outerTo + 12))
+    const spacedBefore = (!child && /\s$/.test(content.replace(/\/\s*$/, ''))) ||
+      /[^\S\n]$/.test(before) || /\{\s*(['"`])\s+\1\s*\}$/.test(before)
+    const spacedAfter = (!child && /^\s/.test(content.replace(/^\s*\//, ''))) ||
+      /^[^\S\n]/.test(after) || /^\{\s*(['"`])\s+\1\s*\}/.test(after)
     const alone = /^[·•|]$/.test(bare) || (bare === '/' && spacedBefore && spacedAfter)
     for (const joiner of JOINERS) {
       if (alone ? !joiner.test(` ${bare} `) : !joiner.test(content)) continue
@@ -96,6 +116,16 @@ class Scanner {
       this.problems.push(`line ${this.lineOf(from) + 1}: "${joiner.name}" joins parts in ${where} "${snippet}"`)
       return
     }
+  }
+
+  /** `[start of {, end of }]` when the string at `from..to` is a JSX child `{'…'}` on its own, else null. */
+  expressionChild(from, to) {
+    let a = from - 1
+    while (a >= 0 && /[ \t]/.test(this.text[a])) a--
+    let b = to + 1
+    while (b < this.text.length && /[ \t]/.test(this.text[b])) b++
+    if (this.text[a] !== '{' || this.text[b] !== '}') return null
+    return [a, b + 1]
   }
 
   scanString(quote) {

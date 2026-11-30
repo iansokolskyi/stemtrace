@@ -43,7 +43,11 @@
     "const a = <b title=\"a &#xB7; b\">x</b>",
     "const a = <b>{a}{' '}/ {b}</b>",
     "const a = <b>{a} /{' '}{b}</b>",
-    "const a = <b>{a}{'\\u00a0'}/{'\\u00a0'}{b}</b>"
+    "const a = <b>{a}{'\\u00a0'}/{'\\u00a0'}{b}</b>",
+    "const a = <b>{a} {'/'} {b}</b>",
+    "const a = <b>{a}{' '}{'/'}{' '}{b}</b>",
+    "const a = <b>{a} {\"/\"} {b}</b>",
+    "const a = <b>{a}{' '}{'\\u002f'}{' '}{b}</b>"
   ],
   "pass": [
     "const a = <b>Failure</b>",
@@ -76,6 +80,9 @@
     "const a = <b>Failure &amp; retry</b>",
     "const s = 'caf\\u00e9'",
     "const a = <b>{a}{' '}of{' '}{b}</b>",
-    "const a = <b>{done}/{total} tasks</b>"
+    "const a = <b>{done}/{total} tasks</b>",
+    "const a = (\n  <b>\n    {done}\n    /\n    {total}\n  </b>\n)",
+    "const a = <b>{a}{'/'}{b}</b>",
+    "const a = <b className={cn('w-1/2', x)} />"
   ]
 }
