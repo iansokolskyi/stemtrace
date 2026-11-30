@@ -288,8 +288,8 @@ function TimeEditor({ filters, onCommit, onClose }: FilterPopoverProps): ReactEl
           </button>
         ))}
       </div>
-      <DateInput label="From" entry={from} onEntry={setFrom} />
-      <DateInput label="To" entry={to} onEntry={setTo} />
+      <DateInput label="From (UTC)" entry={from} onEntry={setFrom} />
+      <DateInput label="To (UTC)" entry={to} onEntry={setTo} />
       <ApplyButton disabled={!valid} />
     </form>
   )

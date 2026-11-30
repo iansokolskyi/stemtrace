@@ -152,6 +152,16 @@ test.describe('Executions date filter in a zone ahead of UTC', () => {
     await expect(chip).toContainText('Until Oct 7, 2026')
   })
 
+  test('the filter popover labels its From and To dates as UTC', async ({ page }) => {
+    const api = await setupMockApi(page, { useDefaults: false })
+    api.addTasks([createSuccessTask('app.a')])
+    await page.goto('/executions')
+    await page.getByRole('button', { name: 'Filter', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Time range', exact: true }).click()
+    await expect(page.getByRole('dialog').getByLabel('From (UTC)')).toBeVisible()
+    await expect(page.getByRole('dialog').getByLabel('To (UTC)')).toBeVisible()
+  })
+
   test('the Today preset is the UTC day, not the local one', async ({ page }) => {
     // 23:30 UTC is already the next day in Kyiv
     await page.clock.setFixedTime(new Date('2026-10-17T23:30:00Z'))
