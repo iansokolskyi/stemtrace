@@ -281,7 +281,8 @@ The view doesn't page.
 - A run that is still going runs to the current time, as on the flow page. Its last column and its
   tooltip show how long it has run (or waited), for example "Running for 20m". When it has run far
   longer than the other rows, its bar stops at a cut mark instead of stretching the axis. If your
-  browser clock is behind the run's start, the tooltip says "Running" with no time.
+  browser clock is behind the start of a running or waiting row, its last column and its tooltip
+  say "Running" or "Waiting" with no time.
 - Point to a bar to see its state, how long it lasted and its UTC start. Each row has two tab
   stops: the task link, then its last bar, which shows the same tooltip when it has focus.
 - The legend lists the state of every row, **Pending** and **Received** included, plus **Waiting**
@@ -406,8 +407,8 @@ so the list is current when the page loads.
   doesn't inspect again within 2 seconds of a successful inspect, and after failures it waits
   longer (see [Workers and registry inspect](features.md#workers-and-registry-inspect)). The
   WebSocket carries no worker events. Once the server marks a worker offline, the page shows it
-  at its next reload: within 30 seconds, plus up to 7 seconds when that reload waits for an
-  inspect that is already running. When the server marks it
+  at its next reload: within 30 seconds, plus up to 7 seconds when that reload runs an inspect
+  or waits for one that is already running. When the server marks it
   offline depends on how the worker stopped: see
   [when a worker shows offline](features.md#workers-and-registry-inspect).
 - Until an inspect reply names a new worker, the server can show it offline. The rules for when
