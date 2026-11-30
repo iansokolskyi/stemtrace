@@ -392,6 +392,52 @@ class TestOverlappingLifespans:
         ]
         assert ws.send_text.await_count == 1
 
+    def test_inner_lifespan_exit_keeps_the_first_consumer_and_probe(self) -> None:
+        ext = StemtraceExtension(broker_url="memory://", serve_ui=False)
+        consumer, probe = _Starts(), _Starts()
+        ext._consumer = consumer  # type: ignore[assignment]  # start/stop only
+        ext._inspect_probe = probe  # type: ignore[assignment]  # start/stop only
+        app = FastAPI()
+
+        async def scenario() -> None:
+            async with ext.lifespan(app):
+                async with ext.lifespan(app):
+                    pass
+                # The inner lifespan neither restarted nor stopped the first one's services.
+                assert (consumer.starts, consumer.stops) == (1, 0)
+                assert (probe.starts, probe.stops) == (1, 0)
+            assert (consumer.stops, probe.stops) == (1, 1)
+
+        _run_in_new_loop(scenario())
+
+    def test_failed_startup_stops_the_loop_so_the_next_lifespan_starts_its_own(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ext = StemtraceExtension(
+            broker_url="memory://", embedded_consumer=False, serve_ui=False
+        )
+        probe = _Starts(fail=True)
+        ext._inspect_probe = probe  # type: ignore[assignment]  # start/stop only
+        app = FastAPI()
+
+        async def failing() -> None:
+            async with ext.lifespan(app):
+                pass
+
+        with pytest.raises(RuntimeError, match="probe down"):
+            _run_in_new_loop(failing())
+        assert not ext.ws_manager.is_broadcasting
+
+        probe.fail = False
+
+        async def next_one() -> None:
+            async with ext.lifespan(app):
+                assert ext.ws_manager.is_broadcasting
+
+        with caplog.at_level(logging.WARNING, logger="stemtrace.server.websocket"):
+            _run_in_new_loop(next_one())
+        assert [r for r in caplog.records if r.levelno == logging.WARNING] == []
+
     @pytest.mark.asyncio
     async def test_start_twice_keeps_the_first_loop_task(
         self, ws_manager: WebSocketManager
@@ -406,6 +452,23 @@ class TestOverlappingLifespans:
         finally:
             await ws_manager.stop_broadcast_loop()
         assert first_task.done()
+
+
+class _Starts:
+    """A consumer or inspect probe that counts start and stop calls."""
+
+    def __init__(self, *, fail: bool = False) -> None:
+        self.starts = 0
+        self.stops = 0
+        self.fail = fail
+
+    def start(self) -> None:
+        if self.fail:
+            raise RuntimeError("probe down")
+        self.starts += 1
+
+    def stop(self) -> None:
+        self.stops += 1
 
 
 class _FlakyManager(WebSocketManager):
