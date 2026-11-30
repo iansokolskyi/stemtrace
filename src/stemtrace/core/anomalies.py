@@ -11,6 +11,7 @@ Internal: not part of stemtrace's public API; names may change without notice.
 import bisect
 import itertools
 import re
+import threading
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -35,6 +36,7 @@ __all__ = [
     "PendingLike",
     "RegistryFacts",
     "RuntimeStats",
+    "SimilarNameCache",
     "TimelineEntry",
     "classify_anomalies",
 ]
@@ -235,6 +237,41 @@ class AnomalyReport:
     items: Sequence[Anomaly] = ()
 
 
+class SimilarNameCache:
+    """Remembers each unregistered name's similar live name while the live names stay the same.
+
+    Holds one entry: the live names, and the answers for the unregistered names asked about
+    last. A different set of live names drops them all; a name asked about for the first time
+    is scored once.
+    """
+
+    def __init__(self) -> None:
+        """Start empty."""
+        # Callers are threadpool threads (one evaluation each); the lock makes a
+        # concurrent caller wait for the scan instead of repeating it.
+        self._lock = threading.Lock()
+        self._live: frozenset[str] | None = None
+        self._found: dict[str, str | None] = {}
+
+    def lookup(
+        self, names: Iterable[str], live_names: frozenset[str]
+    ) -> dict[str, str | None]:
+        """Name -> the live name to suggest or None, for each of ``names``."""
+        wanted = list(names)
+        with self._lock:
+            if live_names != self._live:
+                self._live = live_names
+                self._found = {}
+            missing = [name for name in wanted if name not in self._found]
+            if missing:
+                by_module = _live_by_module(live_names)
+                for name in missing:
+                    self._found[name] = _similar_name(name, by_module)
+            # Names no longer asked about are dropped, so the entry stays bounded.
+            self._found = {name: self._found[name] for name in wanted}
+            return dict(self._found)
+
+
 _MILLISECOND = timedelta(milliseconds=1)
 _NO_STATS = RuntimeStats(None, 0)
 
@@ -249,13 +286,15 @@ def classify_anomalies(
     links: Iterable[LinkLike] = (),
     pending: Iterable[PendingLike] = (),
     registry: RegistryFacts | None = None,
+    similar_cache: SimilarNameCache | None = None,
 ) -> AnomalyReport:
     """Flag the stuck, interrupted and unregistered nodes; interrupted wins over stuck.
 
     ``nodes`` and ``links`` together must cover every TASK node (the subtree
     rule walks them all); only ``nodes`` are judged for stuck and interrupted.
     ``pending`` lists the PENDING tasks (also in one of those) for unregistered.
-    ``timeline`` maps a nodename to its worker events, ascending. O(n log n).
+    ``timeline`` maps a nodename to its worker events, ascending. O(n log n), plus a
+    similar-name scan per unregistered name; ``similar_cache`` reuses its answers across calls.
     """
     node_list = list(nodes)
     subtree = _subtree_progress(
@@ -270,7 +309,9 @@ def classify_anomalies(
         if anomaly is not None:
             found[node.task_id] = anomaly
     items = list(found.values())
-    by_task, listed = _unregistered(pending, now, registry, settings)
+    by_task, listed = _unregistered(
+        pending, now, registry, settings, similar_cache or SimilarNameCache()
+    )
     found.update(by_task)
     items.extend(listed)
     counts = dict.fromkeys(AnomalyKind, 0)
@@ -354,6 +395,7 @@ def _unregistered(
     now: datetime,
     registry: RegistryFacts | None,
     settings: AnomalySettings,
+    similar_cache: SimilarNameCache,
 ) -> tuple[dict[str, Anomaly], list[Anomaly]]:
     """The unregistered tasks by ID and their per-name items, or the one fleet item.
 
@@ -386,7 +428,7 @@ def _unregistered(
             by_name[task.name].append(task)
     if not by_name:
         return {}, []
-    by_module = _live_by_module(registry.live_names)
+    similar = similar_cache.lookup(by_name, registry.live_names)
     by_task: dict[str, Anomaly] = {}
     items: list[Anomaly] = []
     for name, group in by_name.items():
@@ -396,7 +438,7 @@ def _unregistered(
             name=name,
             since=_oldest(group),
             task_count=len(group),
-            similar_name=_similar_name(name, by_module),
+            similar_name=similar[name],
         )
         items.append(item)
         by_task.update(dict.fromkeys((t.task_id for t in group), item))
