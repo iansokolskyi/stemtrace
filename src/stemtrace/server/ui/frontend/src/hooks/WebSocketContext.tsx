@@ -60,7 +60,7 @@ const RECONNECT_MAX_DELAY = 60000
 // the next one (a request that never answers must not freeze live updates).
 const REFETCH_ROUND_MAX_MS = 15000
 
-// The server serves the flow list up to FLOW_TIMES_REFRESH_SECONDS (1 s, PR #283) stale, so a
+// The server serves the flow list up to FLOW_TIMES_REFRESH_SECONDS (1 s, `server/store.py`) stale, so a
 // change in the last second of a burst is not in the last round's answer. One more refetch of
 // the flow lists this long after the burst's last round picks it up; keep it above that constant.
 const TRAILING_REFETCH_MS = 1200
