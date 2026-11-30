@@ -60,9 +60,10 @@ export function RecentRuns({ runs: held, view }: RecentRunsProps): ReactElement 
                       className={clsx(
                         TD,
                         column.align === 'right' && NUM,
-                        // The name takes the room the other columns leave, 260 px at least (like
-                        // Executions' minmax(260px, 1fr)); max-w-0 lets it shrink below its text
-                        column.id === 'name' && 'w-full max-w-0 min-w-[260px]',
+                        // The name takes the room the other columns leave, 180 px at least: the
+                        // panel is about 690 px wide at 1280 and the seven columns need the rest;
+                        // max-w-0 lets it shrink below its text
+                        column.id === 'name' && 'w-full max-w-0 min-w-[180px]',
                       )}
                     >
                       {column.id === 'state' ? (

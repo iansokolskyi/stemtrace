@@ -202,6 +202,57 @@ test.describe('Worker page', () => {
     expect(linkWidth).toBeGreaterThanOrEqual(cellWidth - 24 - 1)
   })
 
+  test('at 1280 px every recent-runs column, Started included, fits inside the panel', async ({
+    page,
+  }) => {
+    const name = 'billing.invoices.reconciliation.nightly.ledger_close_and_archive_job_run_01'
+    api.addTask(run(name, { queue_wait_ms: 1500, runtime_ms: 61_000, task_group: 'Billing' }))
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await openWorker(page)
+    const recent = panel(page, 'Recent executions')
+    await expect(recent.getByRole('link', { name })).toBeVisible()
+    const clipped = await recent.evaluate((root) => {
+      const scroller = root.querySelector('table')?.parentElement
+      if (!scroller) return ['no table']
+      const edge = scroller.getBoundingClientRect().right
+      const out: string[] = []
+      for (const cell of root.querySelectorAll('th, td')) {
+        const box = cell.getBoundingClientRect()
+        const text = (cell.textContent ?? '').trim()
+        if (box.right > edge + 0.5) out.push(`${text} past the panel edge`)
+        // Text that the cell cuts off (the name truncates on purpose)
+        const inner = cell.querySelector('span') ?? cell
+        if (!cell.querySelector('a') && inner.scrollWidth > inner.clientWidth + 0.5) {
+          out.push(`${text} cut off`)
+        }
+      }
+      return out
+    })
+    expect(clipped).toEqual([])
+  })
+
+  test('at 400 px the name keeps its floor and the table scrolls inside its panel', async ({
+    page,
+  }) => {
+    const name = 'billing.invoices.reconciliation.nightly.ledger_close_and_archive_job_run_01'
+    api.addTask(run(name, { task_group: 'Billing' }))
+    await page.setViewportSize({ width: 400, height: 900 })
+    await openWorker(page)
+    const link = panel(page, 'Recent executions').getByRole('link', { name })
+    await expect(link).toBeVisible()
+    const cellWidth = (await link.locator('xpath=ancestor::td').boundingBox())?.width ?? 0
+    expect(cellWidth).toBeGreaterThanOrEqual(180)
+    const scroll = await panel(page, 'Recent executions').evaluate((root) => {
+      const scroller = root.querySelector('table')?.parentElement as HTMLElement
+      const page = document.scrollingElement as HTMLElement
+      return {
+        inner: scroller.scrollWidth > scroller.clientWidth,
+        page: page.scrollWidth > page.clientWidth,
+      }
+    })
+    expect(scroll).toEqual({ inner: true, page: false })
+  })
+
   test('a recent-runs column nothing has a value for is hidden', async ({ page }) => {
     api.addTask(run('app.billing.send', { queue: null, queue_wait_ms: null }))
     await openWorker(page)
