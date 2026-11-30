@@ -923,8 +923,8 @@ def _wire_inspect_probe(
 
     Nothing to inspect (no registry or no broker URL) means no probe. A probe
     the router makes itself has nobody else to start it, so it rides the app's
-    startup and shutdown events (not run when the app has its own ``lifespan``;
-    a worker joining still starts it).
+    startup and shutdown events (whether they run when the app has its own
+    ``lifespan`` depends on the FastAPI version; a worker joining still starts it).
     """
     if worker_registry is None or broker_url is None:
         return
