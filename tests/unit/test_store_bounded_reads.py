@@ -249,8 +249,10 @@ def _best_hold_s(
 # copy nothing per root. Past the L2 cache a store's hold can rise by a cache cost
 # that depends on the host (CI runners showed up to +0.08 ms from 30k to 60k
 # roots), so no fixed ratio fits every host. The bound is relative instead: the
-# growth from 30k to 60k roots must stay under a share of what a copy of the
-# roots' keys grows by on the same host, measured in the same interleaved tries.
+# growth from 30k to 60k roots must stay under a share of what a list copy of
+# the flow order grows by on the same host, measured in the same interleaved
+# tries. A copy of the order or of the times dict held in a
+# scan grows by at least that much, so it exceeds the share.
 GRAPH_SCANS = {
     "root_flows_unfiltered",
     "root_flows_from",
@@ -261,10 +263,17 @@ GRAPH_COPY_SHARE = 0.4
 TASK_FACTOR, TASK_SLACK_S = 2.0, 0.003
 
 
+def order_of(store: GraphStore) -> list[str]:
+    """The published flow order a graph list reads (set by the warm-up scan)."""
+    cache = store._flow_cache
+    assert cache is not None, "run a scan first so the flow order is published"
+    return cache.order
+
+
 def _best_graph_costs(
     reference: GraphStore, large: GraphStore, scan: Callable[[GraphStore], object]
 ) -> tuple[float, float, float, float]:
-    """Best holds and best key copies of both stores, alternated each try so drift hits all four."""
+    """Best holds and best order-list copies of both stores, alternated each try so drift hits all four."""
     best = [float("inf")] * 4
     gc_was_on = gc.isenabled()
     gc.disable()
@@ -273,7 +282,7 @@ def _best_graph_costs(
             for i, store in enumerate((reference, large)):
                 best[i] = min(best[i], _best_hold_s(store, scan, tries=1))
                 since = time.perf_counter()
-                list(store._graph.nodes)
+                list(order_of(store))
                 best[2 + i] = min(best[2 + i], time.perf_counter() - since)
     finally:
         if gc_was_on:
@@ -300,7 +309,7 @@ def test_scan_lock_hold_in_wall_clock_stays_near_the_smaller_store(
         allowed = GRAPH_COPY_SHARE * (copy_big - copy_small)
         assert big - small <= allowed, (
             f"{scan}: {small * 1000:.2f} ms at {GRAPH_MID}, {big * 1000:.2f} ms at "
-            f"{GRAPH_BIG}; a key copy grows {(copy_big - copy_small) * 1000:.2f} ms"
+            f"{GRAPH_BIG}; an order-list copy grows {(copy_big - copy_small) * 1000:.2f} ms"
         )
         return
     run(small_store)

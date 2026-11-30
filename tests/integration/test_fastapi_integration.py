@@ -199,11 +199,11 @@ class TestStemtraceExtension:
         # Simulate lifespan
         async with ext.lifespan(app):
             # WS manager should have loop
-            assert ext.ws_manager._loop is not None
+            assert ext.ws_manager._target is not None
             assert ext.ws_manager._broadcast_task is not None
 
         # After lifespan exit
-        assert ext.ws_manager._loop is None
+        assert ext.ws_manager._target is None
         assert ext.ws_manager._broadcast_task is None
 
     @pytest.mark.asyncio

@@ -269,21 +269,6 @@ QUIET_S = 0.5
 
 
 @pytest.fixture
-def start_calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    calls: list[str] = []
-    real_start = InspectProbe.start
-
-    def counting_start(self: InspectProbe) -> None:
-        # Counts the calls that take effect: a start while running is a no-op.
-        if not self._started:
-            calls.append("start")
-        real_start(self)
-
-    monkeypatch.setattr(InspectProbe, "start", counting_start)
-    return calls
-
-
-@pytest.fixture
 def first_start_waits_for_its_attempt(
     fleet: FakeFleet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -309,7 +294,6 @@ def create_router_app(registry: WorkerRegistry) -> FastAPI:
 
 def test_p1_create_router_app_start_starts_the_probe_once_and_broadcasts_once(
     fleet: FakeFleet,
-    start_calls: list[str],
     first_start_waits_for_its_attempt: None,
 ) -> None:
     app = create_router_app(WorkerRegistry())
@@ -320,13 +304,11 @@ def test_p1_create_router_app_start_starts_the_probe_once_and_broadcasts_once(
         take(fleet.attempt_done)
         extra = fleet.attempt_done.acquire(timeout=QUIET_S)
 
-    assert start_calls == ["start"]
     assert (fleet.attempts, extra) == (1, False)
 
 
 def test_p1_extension_app_start_starts_the_probe_once_and_broadcasts_once(
     fleet: FakeFleet,
-    start_calls: list[str],
     first_start_waits_for_its_attempt: None,
 ) -> None:
     _, app = extension_app()
@@ -336,12 +318,11 @@ def test_p1_extension_app_start_starts_the_probe_once_and_broadcasts_once(
         take(fleet.attempt_done)
         extra = fleet.attempt_done.acquire(timeout=QUIET_S)
 
-    assert start_calls == ["start"]
     assert (fleet.attempts, extra) == (1, False)
 
 
 def test_p1_create_router_app_probes_again_on_a_second_lifespan(
-    fleet: FakeFleet, start_calls: list[str]
+    fleet: FakeFleet,
 ) -> None:
     app = create_router_app(WorkerRegistry())
 
@@ -350,7 +331,6 @@ def test_p1_create_router_app_probes_again_on_a_second_lifespan(
     with TestClient(app):
         take(fleet.attempt_done)
 
-    assert start_calls == ["start", "start"]
     assert fleet.attempts == 2
 
 

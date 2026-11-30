@@ -32,7 +32,6 @@ __all__ = [
     "AnomalySettings",
     "LinkLike",
     "NodeFacts",
-    "NodeLink",
     "PendingLike",
     "RegistryFacts",
     "RuntimeStats",
@@ -139,14 +138,6 @@ class PendingLike(Protocol):
     def state_since(self) -> datetime | None:
         """When the sender stamped the PENDING event."""
         ...
-
-
-class NodeLink(NamedTuple):
-    """A plain ``LinkLike``."""
-
-    task_id: str
-    reported_parent_id: str | None
-    last_updated: datetime
 
 
 class TimelineEntry(NamedTuple):

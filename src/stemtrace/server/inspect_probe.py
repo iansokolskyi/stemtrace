@@ -122,12 +122,10 @@ class InspectProbe:
         return self._target if self._bound else None
 
     def start(self) -> None:
-        """Probe once now (the server just started); a no-op until ``stop``.
-
-        FastAPI 0.162 runs a router's startup handler once per include level
-        (``fastapi/routing.py`` ``_merge_lifespan_context`` plus the copied
-        handlers), so one app start can call this several times.
-        """
+        """Probe once now (the server just started); a no-op until ``stop``."""
+        # FastAPI 0.162 runs a router's startup handler once per include level
+        # (routing.py ``_merge_lifespan_context`` plus the copied handlers),
+        # so one app start can call this several times.
         with self._lock:
             if self._started:
                 return

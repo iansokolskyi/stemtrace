@@ -96,8 +96,8 @@ def create_router(  # noqa: PLR0917  public API (stemtrace.create_router): posit
         inspect_probe: Refreshes the worker registry without a request, when the
             server starts and when a new worker appears. ``StemtraceExtension``
             passes its own. Without one, the router makes its own, started by the
-            app's startup event (not run when the app has its own ``lifespan``;
-            a new worker still starts it). Needs ``broker_url``.
+            app's startup event (whether that runs when the app has its own
+            ``lifespan`` depends on the FastAPI version; a new worker still starts it). Needs ``broker_url``.
 
     Raises:
         ConfigurationError: Here, not on the first request, if ``groups`` is

@@ -350,17 +350,14 @@ class TaskNode(BaseModel):
             len(index.names) > 1 or len(index.parents) > 1
         )
 
-        current = index.state_event
-        if (
-            current is None
-            or index.state_key is None
-            or (rank, key) > (attribution.precedence(current), index.state_key)
+        if index.state is None or (rank, key) > (
+            attribution.precedence(index.state[1]),
+            index.state[0],
         ):
-            current = event
-            index.state_event = event
-            index.state_key = key
-        if self.state != current.state:
-            self.state = current.state
+            index.state = (key, event)
+        decider = index.state[1]
+        if self.state != decider.state:
+            self.state = decider.state
         return True
 
     def _fill_missing_ids(self, event: TaskEvent) -> None:
@@ -486,8 +483,7 @@ class _EventIndex:
         "parent_key",
         "parents",
         "started_at",
-        "state_event",
-        "state_key",
+        "state",
     )
 
     def __init__(self, events: list[TaskEvent]) -> None:
@@ -524,12 +520,9 @@ class _EventIndex:
         self.by_key: dict[attribution.EventKey, TaskEvent] = dict(pairs)
         # The state event: highest precedence, an exact tie going to the
         # larger event key, so it doesn't depend on arrival order.
-        self.state_key: attribution.EventKey | None = None
-        self.state_event: TaskEvent | None = None
+        self.state: tuple[attribution.EventKey, TaskEvent] | None = None
         if pairs:
-            self.state_key, self.state_event = max(
-                pairs, key=lambda p: (attribution.precedence(p[1]), p[0])
-            )
+            self.state = max(pairs, key=lambda p: (attribution.precedence(p[1]), p[0]))
         # (rank, key, value) of the furthest-along event with a hostname,
         # queue and exception class: what ``attribution.latest`` returns.
         self.latest: list[_Best | None] = [None, None, None]
@@ -538,6 +531,11 @@ class _EventIndex:
         )
         for key, event in pairs:
             self.fold_latest(attribution.precedence(event), key, event)
+
+    @property
+    def state_event(self) -> TaskEvent | None:
+        """The event that decides the node's state, if any."""
+        return None if self.state is None else self.state[1]
 
     def fold_latest(
         self,
@@ -1069,7 +1067,10 @@ class TaskGraph(BaseModel):
         return len(self._roots)
 
     def mark_roots(self) -> frozenset[str]:
-        """Return the roots now and start counting changes from them (see ``root_delta``)."""
+        """Return the roots now and start counting changes from them (see ``root_delta``).
+
+        Single consumer: a second caller would reset the first one's delta.
+        """
         self._roots_added.clear()
         self._roots_removed.clear()
         return frozenset(self._roots)
