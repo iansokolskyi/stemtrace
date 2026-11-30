@@ -1067,7 +1067,10 @@ class TaskGraph(BaseModel):
         return len(self._roots)
 
     def mark_roots(self) -> frozenset[str]:
-        """Return the roots now and start counting changes from them (see ``root_delta``)."""
+        """Return the roots now and start counting changes from them (see ``root_delta``).
+
+        Single consumer: a second caller would reset the first one's delta.
+        """
         self._roots_added.clear()
         self._roots_removed.clear()
         return frozenset(self._roots)
