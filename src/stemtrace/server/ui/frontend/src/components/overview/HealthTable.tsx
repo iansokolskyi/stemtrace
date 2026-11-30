@@ -30,6 +30,8 @@ interface HealthTableProps {
   view: ViewState
   /** Runs per bucket by state for each group; none for All or when the server cannot split. */
   series: GroupTimeseriesResponse | undefined
+  /** The trends' request: a failed first load says so above the table, which keeps its numbers. */
+  seriesView: ViewState
   within: string | undefined
 }
 
@@ -46,7 +48,13 @@ function groupSpark(series: GroupTimeseriesResponse | undefined, group: string):
  * in the triage panel and expanding to its tasks (a task opens its runs). Problem rows are
  * tinted and carry an icon, so colour is never the only signal.
  */
-export function HealthTable({ stats, view, series, within }: HealthTableProps): ReactElement {
+export function HealthTable({
+  stats,
+  view,
+  series,
+  seriesView,
+  within,
+}: HealthTableProps): ReactElement {
   const panel = usePanel()
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
 
@@ -80,6 +88,9 @@ export function HealthTable({ stats, view, series, within }: HealthTableProps): 
         <p className="m-0 px-4 pt-2 pb-4 text-small text-muted">No runs</p>
       ) : (
         <div className="overflow-x-auto">
+          {!series && seriesView.phase === 'error' && (
+            <LoadError what="the trends" view={seriesView} />
+          )}
           <table aria-label="Task health by group" className="w-full min-w-[640px] border-collapse">
             <thead>
               <tr>

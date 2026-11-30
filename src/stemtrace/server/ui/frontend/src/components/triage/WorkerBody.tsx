@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import { Icon } from '@/components/Icon'
+import { LoadFailure } from '@/components/Notice'
 import { poolUsage } from '@/components/workers/slots'
 import { WorkerStatus } from '@/components/workers/WorkerStatus'
 import { type Host, registeredTasks } from '@/components/workers/workers'
@@ -18,10 +19,21 @@ const byTriage = (hosts: Host[]): Host[] =>
       a.hostname.localeCompare(b.hostname),
   )
 
+/** No hosts yet: the error when the workers failed to load, else a blank of the list's height. */
+function WorkersUnavailable({ data }: { data: PanelData }): ReactElement {
+  if (data.workersView.phase !== 'error') return <div className="h-24" aria-hidden="true" />
+  return (
+    <Section>
+      <LoadFailure what="the workers" view={data.workersView} />
+    </Section>
+  )
+}
+
 /** The `all` entry: a row per host, each opening that host, and the link to the Workers page. */
-function AllWorkers({ hosts }: { hosts: Host[] | undefined }): ReactElement {
+function AllWorkers({ data }: { data: PanelData }): ReactElement {
   const panel = usePanel()
-  if (!hosts) return <div className="h-24" aria-hidden="true" />
+  const { hosts } = data
+  if (!hosts) return <WorkersUnavailable data={data} />
   return (
     <>
       <Section>
@@ -67,7 +79,8 @@ function AllWorkers({ hosts }: { hosts: Host[] | undefined }): ReactElement {
 
 /** One worker host: its status, what the server knows of it and its latest runs. */
 export function WorkerBody({ id, data }: { id: string; data: PanelData }): ReactElement {
-  if (id === ALL_WORKERS_ID) return <AllWorkers hosts={data.hosts} />
+  if (id === ALL_WORKERS_ID) return <AllWorkers data={data} />
+  if (!data.hosts && data.workersView.phase === 'error') return <WorkersUnavailable data={data} />
   const host = data.hosts?.find((h) => h.hostname === id)
   if (data.hosts && !host)
     return <p className="m-0 pt-4 text-small text-muted">This worker is not known to the server.</p>

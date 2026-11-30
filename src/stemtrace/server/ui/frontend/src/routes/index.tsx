@@ -93,6 +93,7 @@ function OverviewPage() {
     failures: failures.data,
     stats: stats.data,
     hosts,
+    workersView: views.workers,
     anomalies,
     range: effective,
     within,
@@ -135,6 +136,7 @@ function OverviewPage() {
           view={views.stats}
           stats={stats.data}
           series={groupSeries.data}
+          seriesView={views.groupSeries}
           within={within}
         />
       </div>

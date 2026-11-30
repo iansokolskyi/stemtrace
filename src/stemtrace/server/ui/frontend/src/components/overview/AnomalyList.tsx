@@ -7,6 +7,7 @@ import { TaskName } from '@/components/TaskName'
 import { ALL_ANOMALIES_ID, anomalyEntryId } from '@/components/triage/anomalyId'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
 import type { OverviewAnomalies } from './anomalyData'
+import { LoadError } from './LoadError'
 import { SubHeading } from './SubHeading'
 
 /** Items listed before "Show all". */
@@ -36,6 +37,9 @@ export function AnomalyList({
         count={stale ? undefined : anomalies.total}
         testId="anomalies-count"
       />
+      {anomalies.fleetFailure && (
+        <LoadError what="the notice that no workers are online" view={anomalies.fleetFailure} />
+      )}
       <ul className="m-0 list-none p-0">
         {rows.slice(0, SHOWN).map((anomaly) => (
           <li
