@@ -75,7 +75,10 @@ const panelValue = (page: Page): string | null => {
 
 /** The page point of the middle of bucket `index` in the chart (the svg is drawn at 1:1). */
 async function barPoint(page: Page, index: number): Promise<{ x: number; y: number }> {
-  const box = await page.locator('[data-testid="runs-chart"] svg').boundingBox()
+  const svg = page.locator('[data-testid="runs-chart"] svg')
+  // With the panel open the page is narrower, so the chart can sit below the fold
+  await svg.scrollIntoViewIfNeeded()
+  const box = await svg.boundingBox()
   if (!box) throw new Error('chart not drawn')
   const bw = (box.width - 46) / 12
   return { x: box.x + 40 + (index + 0.5) * bw, y: box.y + box.height / 2 }
