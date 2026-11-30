@@ -142,6 +142,7 @@ test.describe('Anomalies page', () => {
     await expect(banner).toHaveCount(1)
     await expect(banner.getByRole('heading')).toHaveText('No workers online')
     await expect(banner).toContainText('14 tasks waiting and no worker is online to run them.')
+    await expect(banner.getByTestId('anomaly-age-label')).toHaveText('Oldest')
     await expect(items(page)).toHaveCount(2)
     await expect(
       page.locator('[data-testid="anomaly-item"][data-kind="no_workers_online"]'),
@@ -389,6 +390,7 @@ test.describe('Task page callout', () => {
       'title',
       /^Since \d\d:\d\d UTC$/,
     )
+    await expect(callout.getByTestId('anomaly-age-label')).toHaveText('Since')
     await expect(page.getByTestId('task-header').locator('[data-anomaly-flag="stuck"]')).toHaveText(
       'Stuck',
     )
