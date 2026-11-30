@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react'
 import type { TaskNode } from '@/api/client'
 import { Tag, Tags } from '@/components/Tag'
 import { useCarriedRange } from '@/hooks/useCarriedRange'
-import { formatDateTime, formatSpan } from '@/utils/format'
+import { formatSpan, formatUtcDateTime } from '@/utils/format'
 import { Panel } from './Panel'
 import { retryCount } from './retryCount'
 
@@ -33,9 +33,9 @@ function factsOf(task: TaskNode, workerLink: ReactNode): Fact[] {
     task.routing_key && { label: 'Routing key', value: task.routing_key },
     // Zero is the normal case and says nothing
     retries > 0 && { label: 'Retries', value: String(retries) },
-    task.eta && { label: 'ETA', value: formatDateTime(task.eta) },
-    task.first_seen && { label: 'First seen', value: formatDateTime(task.first_seen) },
-    task.last_updated && { label: 'Last update', value: formatDateTime(task.last_updated) },
+    task.eta && { label: 'ETA', value: formatUtcDateTime(task.eta) },
+    task.first_seen && { label: 'First seen', value: formatUtcDateTime(task.first_seen) },
+    task.last_updated && { label: 'Last update', value: formatUtcDateTime(task.last_updated) },
     task.duration_ms !== null && { label: 'Duration', value: formatSpan(task.duration_ms) },
   ]
   return candidates.filter((fact): fact is Fact => Boolean(fact))
@@ -54,10 +54,11 @@ export function TaskFacts({ task }: TaskFactsProps): ReactElement | null {
     </Link>
   )
   const facts = factsOf(task, workerLink)
+  const showsTime = Boolean(task.eta || task.first_seen || task.last_updated)
   if (facts.length === 0) return null
 
   return (
-    <Panel title="Details">
+    <Panel title="Details" aside={showsTime && <span className="text-small text-muted">UTC</span>}>
       <dl className="m-0 grid grid-cols-[80px_minmax(0,1fr)] gap-x-3 gap-y-[7px] px-4 pt-2 pb-3.5 text-small sm:grid-cols-[96px_minmax(0,1fr)]">
         {facts.map(({ label, value }) => (
           <div key={label} className="contents">

@@ -10,7 +10,7 @@ import { TaskName } from '@/components/TaskName'
 import { retryCount } from '@/components/task/retryCount'
 import { useViewState } from '@/hooks/useViewState'
 import { sortEventsChronologically } from '@/utils/events'
-import { formatDateTime, formatSpan, shortHost } from '@/utils/format'
+import { formatSpan, formatUtcDateTime, shortHost } from '@/utils/format'
 import { usePanel } from './PanelContext'
 import { BUTTON_PRIMARY, BUTTON_QUIET, Facts, Section } from './PanelParts'
 
@@ -86,7 +86,7 @@ export function TaskBody({ id }: { id: string }): ReactElement {
             ['Queue wait', task.queue_wait_ms != null && formatSpan(task.queue_wait_ms)],
             ['Runtime', task.runtime_ms != null && formatSpan(task.runtime_ms)],
             ['Retries', retries > 0 && String(retries)],
-            ['First seen', formatDateTime(task.first_seen)],
+            ['First seen', task.first_seen && `${formatUtcDateTime(task.first_seen)} UTC`],
           ]}
         />
       </Section>

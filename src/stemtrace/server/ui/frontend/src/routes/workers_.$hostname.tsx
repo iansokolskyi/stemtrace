@@ -15,7 +15,7 @@ import { WorkerStatus } from '@/components/workers/WorkerStatus'
 import { leadingWorker, registeredTasks, TD, TH } from '@/components/workers/workers'
 import { useCarriedRange } from '@/hooks/useCarriedRange'
 import { useViewState } from '@/hooks/useViewState'
-import { formatAgo, formatDateTime } from '@/utils/format'
+import { formatAgo, formatUtcDateTime } from '@/utils/format'
 
 export const Route = createFileRoute('/workers_/$hostname')({
   component: WorkerPage,
@@ -116,7 +116,7 @@ function WorkerHeader({ worker }: { worker: Worker }) {
           <div>
             <h2 className="m-0 text-body font-medium">Offline</h2>
             <Meta className="text-body">
-              <Fact label="Last seen">{formatDateTime(worker.last_seen)}</Fact>
+              <Fact label="Last seen">{formatUtcDateTime(worker.last_seen)} UTC</Fact>
               <span>{formatAgo(worker.last_seen)}</span>
             </Meta>
           </div>
@@ -180,11 +180,14 @@ function RegisteredTasks({ tasks }: { tasks: string[] }) {
   )
 }
 
+/** The tooltip of an ago value: the exact time, with the zone. */
+const utcTitle = (timestamp: string): string => `${formatUtcDateTime(timestamp)} UTC`
+
 function Details({ worker }: { worker: Worker }) {
   const facts: [string, string, string][] = [
     ['PID', String(worker.pid), ''],
-    ['Started', formatAgo(worker.registered_at), formatDateTime(worker.registered_at)],
-    ['Last seen', formatAgo(worker.last_seen), formatDateTime(worker.last_seen)],
+    ['Started', formatAgo(worker.registered_at), utcTitle(worker.registered_at)],
+    ['Last seen', formatAgo(worker.last_seen), utcTitle(worker.last_seen)],
   ]
   return (
     <Panel title="Details">

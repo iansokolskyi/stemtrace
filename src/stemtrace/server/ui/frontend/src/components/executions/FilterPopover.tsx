@@ -1,4 +1,3 @@
-import { subDays } from 'date-fns'
 import { type ReactElement, useId, useState } from 'react'
 import type { ExecutionFilters } from '@/api/client'
 import { TASK_STATES } from '@/routes/-search'
@@ -220,7 +219,9 @@ function ApplyButton({ disabled = false }: { disabled?: boolean }): ReactElement
   )
 }
 
-/** A preset's dates, counted back from today in the viewer's time zone. */
+/** A preset's dates, counted back from today in UTC, the zone the filters are read in. */
+const subDays = (date: Date, days: number): Date => new Date(date.getTime() - days * 86_400_000)
+
 const PRESETS: { label: string; from: (today: Date) => Date; to: (today: Date) => Date }[] = [
   { label: 'Today', from: (d) => d, to: (d) => d },
   { label: 'Yesterday', from: (d) => subDays(d, 1), to: (d) => subDays(d, 1) },
