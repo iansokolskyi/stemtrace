@@ -1,12 +1,11 @@
-- The Overview hides the **Anomalies** count in the "What's wrong" card while the page shows its stale line, as it already did for the failures count.
+- The Overview hides the **Anomalies** count in the "What's wrong" card while a failed refresh of the failures or the anomalies shows the page's stale line, as it already did for the failures count.
 - The outline of a selected Overview worker cell now shows its top edge; the full-width rule above the row no longer covers it.
 - In the search palette, Escape and the arrow keys that an input method uses to pick or cancel a candidate no longer close the palette or move the selection. A group or chord flow reads as it does in the Flows list ("Chord of 12 fetch"), and you can search for that title.
 - The line under a page that shows an item the server no longer stores reads "This task is no longer stored. Showing data from 12:00 UTC." instead of ending in a fragment.
-- A tile whose earlier window had no runs says "Up from zero" instead of the single word "New".
+- The **Failure rate** tile says **Above baseline** instead of the single word "New" when the earlier window had no failures, and a p95 tile does the same for a rise of 50 ms or more from a 0 ms p95.
 - The anomaly callout labels its age: "Since 38m ago" on a task page and "Oldest 38m ago" on the fleet banner.
 - The Flow inspector shows Wait and Runtime in the body face with tabular digits; the queue name stays in mono.
 - The Recent executions table on a worker page fits at 1280 px with all its columns, so the Started column is no longer cut off.
-- A one-bucket sparkline on a p95 tile draws a round dot at every width, not a stretched one.
-- The Flows list reads "Group of 2 tasks" when the server sends an empty shared member name, instead of a blank.
+- A one-bucket sparkline on a p95 tile draws a round dot when the tile is wider than the sparkline's drawing grid (checked at 1600 px), not a stretched one.
 - The **Fit** button of the flow zoom is filled while the view is at its natural size, like the other pressed buttons.
 - On the flow Timeline, an axis label that would run into the one before it is left off, so "start 12:00:00 UTC" no longer overlaps the first tick label at narrow widths. The tick mark stays.

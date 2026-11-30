@@ -668,6 +668,31 @@ test.describe('keys during an IME composition', () => {
   }
 })
 
+test.describe('Escape during an IME composition', () => {
+  for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+    test(`with ${Object.keys(init)[0]} does not reach the page behind the palette`, async ({
+      page,
+    }) => {
+      await loadPage(page)
+      await openPalette(page)
+      const reached = await box(page).evaluate((input, args) => {
+        const seen: string[] = []
+        const listener = (event: KeyboardEvent): void => {
+          seen.push(event.key)
+        }
+        document.addEventListener('keydown', listener)
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', ...args, bubbles: true, cancelable: true }),
+        )
+        document.removeEventListener('keydown', listener)
+        return seen
+      }, init)
+      expect(reached).toEqual([])
+      await expect(dialog(page)).toBeVisible()
+    })
+  }
+})
+
 test.describe('requests', () => {
   test('opening and typing never asks Celery to inspect', async ({ page }) => {
     await loadPage(page)

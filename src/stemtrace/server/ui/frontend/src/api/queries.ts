@@ -247,9 +247,10 @@ export function useGroups() {
 }
 
 /**
- * Each task group's failure rate over `within` (failures / runs, by the run's current state);
- * undefined `within` is the whole retention. No data while loading, and none when the request
- * fails (an older server answers 404): callers then show no rate.
+ * Each task group's failure rate over `within`: failures / outcomes, by the run's current state
+ * (a run still going has no outcome). Undefined `within` is the whole retention. No data while
+ * loading, and none when the request fails (an older server answers 404): callers then show no
+ * rate.
  */
 export function useGroupFailureRates(within: string | undefined, enabled = true) {
   return useQuery({
