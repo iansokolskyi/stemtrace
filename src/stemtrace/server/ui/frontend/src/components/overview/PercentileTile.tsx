@@ -55,10 +55,11 @@ export function PercentileTile({
       kpi.samples >= P95_MIN_SAMPLES &&
       kpi.baseline_samples >= P95_MIN_SAMPLES
     if (comparable && kpi.baseline !== null) {
-      // A p95 is whole milliseconds: from 0 ms any rise has an infinite ratio, and a few ms is
-      // noise. Grade only a baseline above 0 and a rise of at least P95_MIN_RISE_MS.
+      // A p95 is whole milliseconds, and a few ms is noise: grade only a rise of at least
+      // P95_MIN_RISE_MS (from a 0 ms baseline that is "Above baseline", with no ratio), or a fall
+      // from a baseline above 0 ("In baseline")
       const rise = kpi.value - kpi.baseline
-      const real = kpi.baseline > 0 && (rise <= 0 || rise >= P95_MIN_RISE_MS)
+      const real = rise >= P95_MIN_RISE_MS || (rise <= 0 && kpi.baseline > 0)
       if (real) {
         grade = gradeOf(kpi.value, kpi.baseline, warn, bad)
         note = baselineNote(grade, kpi.value, kpi.baseline)

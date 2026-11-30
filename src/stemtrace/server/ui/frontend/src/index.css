@@ -399,6 +399,16 @@ body {
   /* Later cells paint after this one; without it an offline cell's tint covers the rule */
   z-index: 1;
 }
+/* The selected cell's 2px outline is a border above the rules (z-index 1): an outline would be
+   painted under the rule of its own row and lose its top edge */
+.worker-cell[data-on]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--ink);
+  pointer-events: none;
+  z-index: 2;
+}
 .worker-cell:nth-child(2n + 1)::before {
   content: "";
 }

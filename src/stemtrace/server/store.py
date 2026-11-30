@@ -139,7 +139,7 @@ class RootFlows(NamedTuple):
     total: int
     # Children of the roots that are not tasks (or are missing).
     containers: set[str]
-    # Root ID -> copies of its members' last tasks (only when asked for).
+    # Root ID -> naming views of its members' last tasks (only when asked for).
     member_ends: dict[str, list[NodeNaming]] | None = None
 
 

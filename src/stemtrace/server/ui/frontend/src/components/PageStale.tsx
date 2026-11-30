@@ -30,8 +30,10 @@ export function PageStale({
             role="status"
             className="m-0 flex flex-wrap items-center gap-x-2 text-small text-muted"
           >
-            <span>This {line.what} is no longer stored.</span>{' '}
-            <span>Data from {clock(new Date(line.since).toISOString())} UTC</span>
+            <span>
+              This {line.what} is no longer stored. Showing data from{' '}
+              {clock(new Date(line.since).toISOString())} UTC.
+            </span>
           </p>
         ) : (
           <p

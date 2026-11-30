@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { type ListRoot, serveList } from './fixtures/flows-list'
 import { type MockApiContext, setupMockApi } from './fixtures/mock-api'
 import {
   createFailedTask,
@@ -590,6 +591,106 @@ test.describe('events and names', () => {
     })
     expect(prevented).toBe(false)
   })
+})
+
+test.describe('flow labels', () => {
+  const roots: ListRoot[] = [
+    {
+      id: 'chord-root-1',
+      name: 'chord',
+      type: 'CHORD',
+      members: { member_count: 12, member_name: 'fetch' },
+    },
+    {
+      id: 'group-root-1',
+      name: 'group',
+      type: 'GROUP',
+      members: { member_count: 3, member_name: null },
+    },
+    { id: 'task-root-1', name: 'billing.close_month', type: 'TASK' },
+  ]
+
+  test('a chord, a group and a task root read as the Flows list titles them', async ({ page }) => {
+    await serveList(page, () => roots)
+    await loadPage(page)
+    await openPalette(page)
+    const flows = options(page).filter({ has: page.locator('span') })
+    await expect(flows.filter({ hasText: 'Chord of 12 fetch' })).toHaveCount(1)
+    await expect(flows.filter({ hasText: 'Group of 3 tasks' })).toHaveCount(1)
+    await expect(flows.filter({ hasText: 'close_month' })).toHaveCount(1)
+  })
+
+  test('typing the list title finds the container flow', async ({ page }) => {
+    await serveList(page, () => roots)
+    await loadPage(page)
+    await openPalette(page)
+    await page.keyboard.type('chord of 12')
+    await expect(options(page).filter({ hasText: 'Chord of 12 fetch' })).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/flows\/chord-root-1$/)
+  })
+})
+
+test.describe('keys during an IME composition', () => {
+  // Escape and the arrows pick or cancel candidates while composing: the palette must not
+  // close or move its selection, and must leave the default action to the IME
+  for (const key of ['Escape', 'ArrowDown', 'ArrowUp']) {
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      test(`${key} with ${Object.keys(init)[0]} is left to the IME`, async ({ page }) => {
+        await loadPage(page)
+        await openPalette(page)
+        await page.keyboard.type('re')
+        await expect(options(page).first()).toBeVisible()
+        const selectedBefore = await options(page).evaluateAll((els) =>
+          els.findIndex((el) => el.getAttribute('aria-selected') === 'true'),
+        )
+        const prevented = await box(page).evaluate(
+          (input, args) => {
+            const event = new KeyboardEvent('keydown', {
+              key: args.key,
+              ...args.init,
+              bubbles: true,
+              cancelable: true,
+            })
+            input.dispatchEvent(event)
+            return event.defaultPrevented
+          },
+          { key, init },
+        )
+        expect(prevented).toBe(false)
+        await expect(dialog(page)).toBeVisible()
+        const selectedAfter = await options(page).evaluateAll((els) =>
+          els.findIndex((el) => el.getAttribute('aria-selected') === 'true'),
+        )
+        expect(selectedAfter).toBe(selectedBefore)
+      })
+    }
+  }
+})
+
+test.describe('Escape during an IME composition', () => {
+  for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+    test(`with ${Object.keys(init)[0]} does not reach the page behind the palette`, async ({
+      page,
+    }) => {
+      await loadPage(page)
+      await openPalette(page)
+      const reached = await box(page).evaluate((input, args) => {
+        const seen: string[] = []
+        const listener = (event: KeyboardEvent): void => {
+          seen.push(event.key)
+        }
+        document.addEventListener('keydown', listener)
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', ...args, bubbles: true, cancelable: true }),
+        )
+        document.removeEventListener('keydown', listener)
+        return seen
+      }, init)
+      expect(reached).toEqual([])
+      await expect(dialog(page)).toBeVisible()
+    })
+  }
 })
 
 test.describe('requests', () => {

@@ -17,6 +17,29 @@ async function bodyBackground(page: Page): Promise<string> {
   return page.evaluate(() => getComputedStyle(document.body).backgroundColor)
 }
 
+test.describe('Router devtools badge', () => {
+  test.skip(isRealMode, 'Mock-only test (the dev server draws the badge)')
+
+  const badge = (page: Page) => page.getByText('TanStack Router', { exact: true })
+
+  test('is not drawn under automation, so no screenshot has it', async ({ page }) => {
+    await setupMockApi(page)
+    await page.goto('/executions')
+    await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await expect(badge(page)).toHaveCount(0)
+  })
+
+  test('is drawn by the dev server for a browser that is not automated', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'webdriver', { get: () => false })
+    })
+    await setupMockApi(page)
+    await page.goto('/executions')
+    await expect(badge(page)).toBeVisible()
+  })
+})
+
 test.describe('Theme', () => {
   test.skip(isRealMode, 'Mock-only test')
 

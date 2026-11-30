@@ -30,7 +30,8 @@ const MARGIN = { l: 40, r: 6, t: 22, b: 22 }
 const GAP_MIN_BAR = 6
 // Half an `HH:MM` tick label and the `UTC` axis label plus a gap, at 11 px
 const TICK_HALF_PX = 16
-// Tick labels are `HH:MM` at 11 px (about 30 px) plus a gap; strides are whole hours and halves
+// Tick labels are `HH:MM` at 11 px (about 30 px) plus a gap; strides count buckets, so they
+// are whole hours only when a bucket is 5 minutes (12 buckets an hour)
 const TICK_MIN_GAP_PX = 44
 const TICK_STRIDES = [1, 2, 3, 4, 6, 12, 24, 36, 48, 72, 144, 288, 576, 1440]
 const UTC_LABEL_PX = 28

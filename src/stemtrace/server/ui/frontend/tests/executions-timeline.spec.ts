@@ -389,6 +389,24 @@ test.describe('Executions timeline: clock behind the run', () => {
   })
 })
 
+test.describe('Executions timeline: clock behind a waiting run', () => {
+  test('a pending run says Waiting with no time when the clock is before its first event', async ({
+    page,
+  }) => {
+    const waiting = run('99990000-0000-4000-8000-000000000009', 'shop.long_job', 'PENDING', [
+      { state: 'PENDING', s: 1 },
+    ])
+    await page.clock.setFixedTime(new Date(T0 - 6000))
+    await openTimeline(page, [...threeRuns(), waiting])
+
+    const row = rowOf(page, 'shop.long_job')
+    await expect(row).not.toContainText(' for ')
+    await expect(row.getByTestId('timeline-duration')).toHaveText('Waiting')
+    await row.locator('[data-part="queued"] [data-fill]').hover()
+    await expect(row.getByTestId('timeline-tip').locator('> span').first()).toHaveText('Waiting')
+  })
+})
+
 test.describe('barParts', () => {
   test('a pending run is one open wait', () => {
     const [task] = threeRuns()

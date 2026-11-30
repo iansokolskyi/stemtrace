@@ -27,12 +27,14 @@ export function AnomalyCallout({ anomaly, placement }: AnomalyCalloutProps): Rea
         <h2 className="mb-0.5 text-body font-medium">{kindHeading(anomaly)}</h2>
         <p className="mb-2 text-body [overflow-wrap:anywhere]">
           {explain(anomaly)}{' '}
-          <span
-            data-testid="anomaly-age"
-            title={sinceTitle(anomaly.since, fleet ? 'Oldest since' : 'Since')}
-            className="text-muted"
-          >
-            {sinceAge(anomaly.since)}
+          <span className="text-muted">
+            <span data-testid="anomaly-age-label">{fleet ? 'Oldest' : 'Since'}</span>{' '}
+            <span
+              data-testid="anomaly-age"
+              title={sinceTitle(anomaly.since, fleet ? 'Oldest since' : 'Since')}
+            >
+              {sinceAge(anomaly.since)}
+            </span>
           </span>
         </p>
         <AnomalyActions anomaly={anomaly} from={fleet ? 'list' : 'task'} />

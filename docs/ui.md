@@ -111,8 +111,9 @@ has room for six, so on an older server it shrinks to four once.
   the p95 of each chart bucket. The window's value comes from all its runs, not from the buckets.
   A tile compares with the window before it only when both windows have at least 20 samples. Then
   it is flagged at 1.4 times (runtime) or 1.5 times (queue wait) its baseline, and flagged more
-  strongly at 2.5 times or 3 times. A fall isn't flagged, and neither is a rise of less than 50 ms
-  or a baseline of 0 ms, which show **earlier:** with no note. A bucket with no sample breaks the
+  strongly at 2.5 times or 3 times. A fall isn't flagged, and neither is a rise of less than 50 ms,
+  which shows **Earlier** with no note. From a baseline of 0 ms, a rise of 50 ms or more says **Above
+  baseline**. A bucket with no sample breaks the
   sparkline, and a lone bucket is a dot. With fewer samples, or with **All**,
   the tile shows the value and **from N runs**, with no note. With no samples, it says **No data**
   and why. See [Summary endpoints](features.md#summary-endpoints) for which runs are samples.
@@ -281,7 +282,8 @@ The view doesn't page.
 - A run that is still going runs to the current time, as on the flow page. Its last column and its
   tooltip show how long it has run (or waited), for example "Running for 20m". When it has run far
   longer than the other rows, its bar stops at a cut mark instead of stretching the axis. If your
-  browser clock is behind the run's start, the tooltip says "Running" with no time.
+  browser clock is behind the start of a running or waiting row, its last column and its tooltip
+  say "Running" or "Waiting" with no time.
 - Point to a bar to see its state, how long it lasted and its UTC start. Each row has two tab
   stops: the task link, then its last bar, which shows the same tooltip when it has focus.
 - The legend lists the state of every row, **Pending** and **Received** included, plus **Waiting**
@@ -406,8 +408,8 @@ so the list is current when the page loads.
   doesn't inspect again within 2 seconds of a successful inspect, and after failures it waits
   longer (see [Workers and registry inspect](features.md#workers-and-registry-inspect)). The
   WebSocket carries no worker events. Once the server marks a worker offline, the page shows it
-  at its next reload: within 30 seconds, plus up to 7 seconds when that reload waits for an
-  inspect that is already running. When the server marks it
+  at its next reload: within 30 seconds, plus up to 7 seconds when that reload runs an inspect
+  or waits for one that is already running. When the server marks it
   offline depends on how the worker stopped: see
   [when a worker shows offline](features.md#workers-and-registry-inspect).
 - Until an inspect reply names a new worker, the server can show it offline. The rules for when

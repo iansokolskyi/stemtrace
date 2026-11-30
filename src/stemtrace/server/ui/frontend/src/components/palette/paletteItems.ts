@@ -1,5 +1,5 @@
 import type { GraphNode, RegisteredTask, TaskDetailResponse, Worker } from '@/api/client'
-import { flowTags, flowTitle } from '@/components/flows/flowSummary'
+import { flowRowTitle, flowTags } from '@/components/flows/flowSummary'
 import { STATUS_LOOK } from '@/components/registry/registry'
 import { stateLook } from '@/components/StatusChip'
 import { hostsOf } from '@/components/workers/workers'
@@ -43,7 +43,7 @@ const flowItem = (flow: GraphNode): PaletteItem => ({
   kind: 'flow',
   group: 'Flows',
   id: flow.task_id,
-  label: flowTitle(flow.name),
+  label: flowRowTitle(flow),
   desc: flowTags(flow.flow).map((tag) => tag.text),
 })
 
@@ -99,7 +99,7 @@ export function paletteItems(query: string, sources: PaletteSources): PaletteIte
       desc: [entry.task_group, STATUS_LOOK[entry.status].word].filter(Boolean) as string[],
     })
   }
-  items.push(...best(flows, q, (f) => flowTitle(f.name), LIMITS.flows).map(flowItem))
+  items.push(...best(flows, q, flowRowTitle, LIMITS.flows).map(flowItem))
   for (const host of best(hosts, q, (h) => h.hostname, LIMITS.workers)) {
     items.push(workerItem(host.hostname, host.leading.status))
   }

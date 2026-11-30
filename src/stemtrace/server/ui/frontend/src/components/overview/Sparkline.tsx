@@ -56,8 +56,21 @@ export function Sparkline({
       {segments.map((seg) => {
         const first = seg[0]
         if (seg.length === 1) {
+          // A zero-length round-capped line with a non-scaling stroke: a circle never stretches
+          // into an ellipse when the svg is wider than its viewBox (preserveAspectRatio none)
           return (
-            <circle key={first.x} cx={first.x} cy={yOf(first.y)} r={1.75} fill="currentColor" />
+            <line
+              key={first.x}
+              data-testid="spark-dot"
+              x1={first.x}
+              x2={first.x}
+              y1={yOf(first.y)}
+              y2={yOf(first.y)}
+              stroke="currentColor"
+              strokeWidth={3.5}
+              vectorEffect="non-scaling-stroke"
+              strokeLinecap="round"
+            />
           )
         }
         const last = seg[seg.length - 1]

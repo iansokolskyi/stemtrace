@@ -63,10 +63,10 @@ export function gradeOf(
   return factor >= warn ? 'warn' : 'ok'
 }
 
-/** The tile's note: how far off its baseline the value is (`+40%`, `2.4×`); nothing while in baseline. */
+/** The tile's note: how far off its baseline the value is (`+40%`, `2.4×`, `Above baseline` from a zero one); nothing while in baseline. */
 export function baselineNote(grade: Grade, value: number, baseline: number): string {
   if (grade === 'ok') return ''
-  if (baseline <= 0) return 'New'
+  if (baseline <= 0) return 'Above baseline'
   const ratio = value / baseline
   const far = ratio >= 2 || ratio <= 0.5
   return far
@@ -77,7 +77,7 @@ export function baselineNote(grade: Grade, value: number, baseline: number): str
 /** The words behind a tile's note, for its tooltip: `Above baseline: +40%`, or `In baseline`. */
 export function baselineHint(grade: Grade, value: number, baseline: number): string {
   if (grade === 'ok') return baseline > 0 ? 'In baseline' : ''
-  if (baseline <= 0) return 'Above baseline: none earlier'
+  if (baseline <= 0) return 'The earlier window had none.'
   const side = value / baseline > 1 ? 'above' : 'below'
   const lead = grade === 'bad' ? `Well ${side}` : `${side[0].toUpperCase()}${side.slice(1)}`
   return `${lead} baseline: ${baselineNote(grade, value, baseline)}`

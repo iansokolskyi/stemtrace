@@ -72,7 +72,10 @@ function Header({ title, state }: { title: string; state: string }): ReactElemen
 interface Row {
   label: string
   value: ReactNode
+  /** An identifier, in the mono face. */
   mono?: boolean
+  /** A figure, in the body face with tabular digits. */
+  numeric?: boolean
 }
 
 function Facts({ rows }: { rows: (Row | false | null | undefined | '')[] }): ReactElement | null {
@@ -80,10 +83,14 @@ function Facts({ rows }: { rows: (Row | false | null | undefined | '')[] }): Rea
   if (shown.length === 0) return null
   return (
     <dl className="m-0 grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 gap-y-[7px] text-small">
-      {shown.map(({ label, value, mono }) => (
+      {shown.map(({ label, value, mono, numeric }) => (
         <div key={label} className="contents">
           <dt className="text-muted">{label}</dt>
-          <dd className={`m-0 [overflow-wrap:anywhere] ${mono ? 'font-mono' : ''}`}>{value}</dd>
+          <dd
+            className={`m-0 [overflow-wrap:anywhere] ${mono ? 'font-mono' : ''} ${numeric ? 'tabular-nums' : ''}`}
+          >
+            {value}
+          </dd>
         </div>
       ))}
     </dl>
@@ -147,12 +154,12 @@ function TaskInspector({
             node.queue_wait_ms != null && {
               label: 'Wait',
               value: formatSpan(node.queue_wait_ms),
-              mono: true,
+              numeric: true,
             },
             node.runtime_ms != null && {
               label: 'Runtime',
               value: formatSpan(node.runtime_ms),
-              mono: true,
+              numeric: true,
             },
           ]}
         />

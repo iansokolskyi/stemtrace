@@ -328,6 +328,24 @@ test.describe('a running task', () => {
     await expect.poll(ticks).toBeGreaterThan(0)
   })
 
+  test('at 400 px no two axis labels run into each other, and the start label stays', async ({
+    page,
+  }) => {
+    await openFlow(page, timedChain(5), 400)
+    const labels = timelinePanel(page).locator('.gantt-axis text.gantt-m')
+    await expect(labels.first()).toHaveText(/^start \d\d:\d\d:\d\d UTC$/)
+    const boxes = await labels.evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect()
+        return { left: r.left, right: r.right }
+      }),
+    )
+    expect(boxes.length).toBeGreaterThanOrEqual(2)
+    for (let i = 1; i < boxes.length; i++) {
+      expect(boxes[i].left, `label ${i}`).toBeGreaterThanOrEqual(boxes[i - 1].right)
+    }
+  })
+
   const HOUR = 3_600_000
   const cutMarks = (page: Page) => timelinePanel(page).locator('.gantt-cutmark')
   const tickLabels = async (page: Page) =>

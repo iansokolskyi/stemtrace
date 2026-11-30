@@ -21,18 +21,21 @@ const JOINERS = [
 
 const ENTITIES = {
   middot: '·', centerdot: '·', CenterDot: '·', bull: '•', bullet: '•', verbar: '|', vert: '|',
-  VerticalLine: '|', sol: '/', nbsp: ' ',
+  VerticalLine: '|', sol: '/', nbsp: '\u00a0',
 }
 
-/** JSX text as React renders it: lines with a break are trimmed and empty ones dropped. */
+/**
+ * JSX text as React renders it: lines with a break are trimmed and empty ones dropped. Only
+ * spaces and tabs are trimmed (Babel's JSX text cleaning), so a decoded `&nbsp;` stays.
+ */
 function jsxCollapsed(text) {
   if (!text.includes('\n')) return text
   const lines = text.split(/\r?\n/)
   return lines
     .map((line, i) => {
       let out = line
-      if (i > 0) out = out.replace(/^\s+/, '')
-      if (i < lines.length - 1) out = out.replace(/\s+$/, '')
+      if (i > 0) out = out.replace(/^[ \t]+/, '')
+      if (i < lines.length - 1) out = out.replace(/[ \t]+$/, '')
       return out
     })
     .filter((line) => line !== '')
@@ -104,10 +107,11 @@ class Scanner {
     const outerTo = child ? child[1] : to
     const before = decoded(this.text.slice(Math.max(0, outerFrom - 12), outerFrom))
     const after = decoded(this.text.slice(outerTo, outerTo + 12))
+    // Whitespace that holds a line break is dropped by JSX, so only a run on one line is a space
     const spacedBefore = (!child && /\s$/.test(content.replace(/\/\s*$/, ''))) ||
-      /[^\S\n]$/.test(before) || /\{\s*(['"`])\s+\1\s*\}$/.test(before)
+      this.spaceRun(outerFrom, -1) || /\{\s*(['"`])\s+\1\s*\}$/.test(before)
     const spacedAfter = (!child && /^\s/.test(content.replace(/^\s*\//, ''))) ||
-      /^[^\S\n]/.test(after) || /^\{\s*(['"`])\s+\1\s*\}/.test(after)
+      this.spaceRun(outerTo, 1) || /^\{\s*(['"`])\s+\1\s*\}/.test(after)
     const alone = /^[·•|]$/.test(bare) || (bare === '/' && spacedBefore && spacedAfter)
     for (const joiner of JOINERS) {
       if (alone ? !joiner.test(` ${bare} `) : !joiner.test(content)) continue
@@ -116,6 +120,17 @@ class Scanner {
       this.problems.push(`line ${this.lineOf(from) + 1}: "${joiner.name}" joins parts in ${where} "${snippet}"`)
       return
     }
+  }
+
+  /** True when the whitespace run next to `index` (before it for -1, from it for 1) has no line break. */
+  spaceRun(index, direction) {
+    let at = direction < 0 ? index - 1 : index
+    let run = ''
+    while (at >= 0 && at < this.text.length && /\s/.test(this.text[at])) {
+      run += this.text[at]
+      at += direction
+    }
+    return run !== '' && !run.includes('\n')
   }
 
   /** `[start of {, end of }]` when the string at `from..to` is a JSX child `{'…'}` on its own, else null. */
@@ -146,11 +161,13 @@ class Scanner {
 
   scanTemplate() {
     let start = this.i + 1
+    let interpolated = false
     this.i++
     while (this.i < this.text.length && this.text[this.i] !== '`') {
       if (this.text[this.i] === '\\') {
         this.i += 2
       } else if (this.text[this.i] === '$' && this.text[this.i + 1] === '{') {
+        interpolated = true
         this.check(this.text.slice(start, this.i), start, this.i, 'a template')
         this.i += 2
         this.scanCode(true)
@@ -159,7 +176,9 @@ class Scanner {
         this.i++
       }
     }
-    this.check(this.text.slice(start, this.i), start, this.i, 'a template')
+    // Without `${}` a template is a string: `{`/`}` between two children joins like `{'/'}`
+    if (interpolated) this.check(this.text.slice(start, this.i), start, this.i, 'a template')
+    else this.check(this.text.slice(start, this.i), start - 1, this.i, 'a string')
     this.i++
     this.prev = 'a'
   }

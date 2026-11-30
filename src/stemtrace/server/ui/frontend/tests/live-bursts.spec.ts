@@ -198,6 +198,35 @@ test.describe('Live updates during an event burst', () => {
     expect(lists()).toBe(afterBurst + 1)
   })
 
+  test('the trailing refetch leaves the open flow own graph alone', async ({ page }) => {
+    await page.clock.install()
+    const mockApi = await setupMockApi(page, { useDefaults: false })
+    const [first, second] = createChain('app.flow', 2)
+    mockApi.addTasks([first, second])
+    const socket = await liveSocket(page)
+    await page.goto(`/flows/${first.task_id}`)
+    await expect(page.getByText('Live', { exact: true })).toBeVisible()
+    await expect(flowNodes(page)).toHaveCount(2)
+
+    const own = `/api/graphs/${first.task_id}`
+    let asked = 0
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === own) asked++
+    })
+    // The event's own round refetches the open graph: that is the one request it gets
+    const round = page.waitForResponse((response) => new URL(response.url()).pathname === own)
+    socket().send(eventFor(second))
+    await round
+    await page.waitForTimeout(100)
+    const afterRound = asked
+    expect(afterRound).toBe(1)
+
+    // The trailing refetch (1.2 s after the round) is for the lists only
+    await page.clock.fastForward(1500)
+    await page.waitForTimeout(300)
+    expect(asked).toBe(afterRound)
+  })
+
   test('the palette flow list catches up after the last round', async ({ page }) => {
     await page.clock.install()
     const mockApi = await setupMockApi(page, { useDefaults: false })

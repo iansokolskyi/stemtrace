@@ -1034,7 +1034,7 @@ test.describe('An item that is no longer stored, with data held', () => {
   test.skip(isRealMode, 'Mock-only tests')
 
   const goneLine = (what: string) =>
-    new RegExp(`^This ${what} is no longer stored\\. Data from \\d\\d:\\d\\d UTC$`)
+    new RegExp(`^This ${what} is no longer stored\\. Showing data from \\d\\d:\\d\\d UTC\\.$`)
 
   for (const c of [
     {

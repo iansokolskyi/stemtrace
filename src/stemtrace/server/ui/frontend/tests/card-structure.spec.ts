@@ -17,23 +17,36 @@ test.skip(process.env.E2E_MODE === 'real', 'Mock-only test')
 
 type Api = Awaited<ReturnType<typeof setupMockApi>>
 
-/** Hostnames of strip cells whose top edge, at the cell's centre, is not painted in the rule colour. */
-async function paintedRuleGaps(page: Page, strip: Locator): Promise<string[]> {
-  const rule = await tokenColour(page, 'rule')
-  const cells = await strip.evaluate((grid) => {
+/**
+ * Hostnames of strip cells whose top edge, at the cell's centre, is not painted in the colour of
+ * `token` (the rule by default). `only` limits the check to the cells at those positions.
+ */
+async function paintedRuleGaps(
+  page: Page,
+  strip: Locator,
+  {
+    token = 'rule',
+    only,
+    dys = [-1, 0, 1],
+  }: { token?: string; only?: number[]; dys?: number[] } = {},
+): Promise<string[]> {
+  const rule = await tokenColour(page, token)
+  const cells = await strip.evaluate((grid, only) => {
     const g = grid.getBoundingClientRect()
-    return [...grid.children].map((cell) => {
-      const c = cell.getBoundingClientRect()
-      return {
-        name: cell.querySelector('[title]')?.getAttribute('title') ?? '',
-        x: Math.round(c.left - g.left + c.width / 2),
-        y: Math.round(c.top - g.top),
-      }
-    })
-  })
+    return [...grid.children]
+      .filter((_, i) => !only || only.includes(i))
+      .map((cell) => {
+        const c = cell.getBoundingClientRect()
+        return {
+          name: cell.querySelector('[title]')?.getAttribute('title') ?? '',
+          x: Math.round(c.left - g.left + c.width / 2),
+          y: Math.round(c.top - g.top),
+        }
+      })
+  }, only)
   const png = (await strip.screenshot({ animations: 'disabled' })).toString('base64')
   return page.evaluate(
-    async ({ png, cells, rule }) => {
+    async ({ png, cells, rule, dys }) => {
       const want = (rule.match(/\d+/g) ?? []).slice(0, 3).map(Number)
       const blob = await (await fetch(`data:image/png;base64,${png}`)).blob()
       const bitmap = await createImageBitmap(blob)
@@ -45,7 +58,7 @@ async function paintedRuleGaps(page: Page, strip: Locator): Promise<string[]> {
       return cells
         .filter(({ x, y }) =>
           // A row top can sit between device pixels, so the rule may land one row either side
-          [-1, 0, 1].every((dy) => {
+          dys.every((dy) => {
             const at = Math.max(0, Math.round(y * scale) + dy)
             const px = ctx.getImageData(Math.round(x * scale), at, 1, 1).data
             return want.some((v, i) => Math.abs(px[i] - v) > 4)
@@ -53,7 +66,7 @@ async function paintedRuleGaps(page: Page, strip: Locator): Promise<string[]> {
         )
         .map(({ name }) => name)
     },
-    { png, cells, rule },
+    { png, cells, rule, dys },
   )
 }
 
@@ -219,6 +232,21 @@ test.describe('D1: no box in a box', () => {
       const fill = await cell.evaluate((el) => getComputedStyle(el).backgroundColor)
       expect(fill).not.toBe(await tokenColour(page, 'raised'))
     }
+  })
+
+  test('the full-width rule leaves the top of a selected cell outline showing, in every row', async ({
+    page,
+  }) => {
+    await openOverview(page, { width: 1280, hosts: 7 })
+    const strip = page.getByTestId('worker-strip')
+    const cells = strip.getByRole('button')
+    await expect(cells).toHaveCount(7)
+    // 5 columns at 1280: cells 1 and 6 start a row (and draw its rule), 2 and 7 sit beside them
+    const selected = [1, 5, 6]
+    for (const i of selected) await cells.nth(i).evaluate((el) => el.setAttribute('data-on', ''))
+    // The outline is 2 px deep: its first row is the one a rule drawn on top would take
+    const missing = await paintedRuleGaps(page, strip, { token: 'ink', only: selected, dys: [0] })
+    expect(missing, 'selected cells whose outline top is covered').toEqual([])
   })
 
   for (const width of [400, 900, 1280, 1600]) {

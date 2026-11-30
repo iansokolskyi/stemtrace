@@ -18,6 +18,7 @@ import {
   type TaskDetail,
 } from './fixtures/flow-graphs'
 import { setupMockApi } from './fixtures/mock-api'
+import { tokenColour } from './fixtures/task-page'
 
 /**
  * The Flow page's behaviour: selection, Jump to failure, zoom, the inspector, collapsing and the
@@ -267,6 +268,17 @@ test.describe('zoom', () => {
     await expect(fit(page)).toHaveText('Fit')
   })
 
+  test('Fit is filled while it is pressed and not once the view is zoomed', async ({ page }) => {
+    await openFlow(page, longChain(3))
+    const ink = await tokenColour(page, 'ink')
+    await expect(fit(page)).toHaveCSS('background-color', ink)
+    await zoomIn(page).click()
+    await expect(fit(page)).toHaveText('120%')
+    await expect(fit(page)).not.toHaveCSS('background-color', ink)
+    await fit(page).click()
+    await expect(fit(page)).toHaveCSS('background-color', ink)
+  })
+
   test('draws at the natural width at Fit and scales the drawing with the zoom', async ({
     page,
   }) => {
@@ -337,6 +349,30 @@ test.describe('inspector', () => {
       /\/tasks\/c1$/,
     )
     await expect(panel.getByRole('button', { name: 'Copy task ID' })).toBeVisible()
+  })
+
+  test('Queue is an identifier in mono; Wait and Runtime are figures with tabular digits', async ({
+    page,
+  }) => {
+    const graph = longChain(2)
+    Object.assign(graph.nodes.c1, { queue: 'emails', queue_wait_ms: 250, runtime_ms: 1500 })
+    await openFlow(page, graph)
+    await flowNode(page, 'c1').click()
+    const panel = inspector(page)
+    const face = (text: string) =>
+      panel.getByText(text, { exact: true }).evaluate((el) => ({
+        family: getComputedStyle(el).fontFamily,
+        digits: getComputedStyle(el).fontVariantNumeric,
+      }))
+    const body = await panel
+      .getByText('Queue', { exact: true })
+      .evaluate((el) => getComputedStyle(el).fontFamily)
+    expect((await face('emails')).family).not.toBe(body)
+    for (const figure of ['250ms', '1.5s']) {
+      const { family, digits } = await face(figure)
+      expect(family, figure).toBe(body)
+      expect(digits, figure).toContain('tabular-nums')
+    }
   })
 
   test('leaves out a row with no value, never a dash', async ({ page }) => {
