@@ -339,6 +339,30 @@ test.describe('inspector', () => {
     await expect(panel.getByRole('button', { name: 'Copy task ID' })).toBeVisible()
   })
 
+  test('Queue is an identifier in mono; Wait and Runtime are figures with tabular digits', async ({
+    page,
+  }) => {
+    const graph = longChain(2)
+    Object.assign(graph.nodes.c1, { queue: 'emails', queue_wait_ms: 250, runtime_ms: 1500 })
+    await openFlow(page, graph)
+    await flowNode(page, 'c1').click()
+    const panel = inspector(page)
+    const face = (text: string) =>
+      panel.getByText(text, { exact: true }).evaluate((el) => ({
+        family: getComputedStyle(el).fontFamily,
+        digits: getComputedStyle(el).fontVariantNumeric,
+      }))
+    const body = await panel
+      .getByText('Queue', { exact: true })
+      .evaluate((el) => getComputedStyle(el).fontFamily)
+    expect((await face('emails')).family).not.toBe(body)
+    for (const figure of ['250ms', '1.5s']) {
+      const { family, digits } = await face(figure)
+      expect(family, figure).toBe(body)
+      expect(digits, figure).toContain('tabular-nums')
+    }
+  })
+
   test('leaves out a row with no value, never a dash', async ({ page }) => {
     const graph = longChain(2)
     delete graph.nodes.c1.runtime_ms
