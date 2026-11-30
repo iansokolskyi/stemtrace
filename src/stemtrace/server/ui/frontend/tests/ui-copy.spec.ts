@@ -27,8 +27,9 @@ for (const [path, title] of PAGES) {
     await setupMockApi(page)
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
-    // Wait for the page's data: a count sentence would arrive with it
-    await expect(page.getByTestId('stale-line')).toHaveCount(0)
+    // Wait for the page's data (a count sentence would arrive with it), not for an absence that
+    // is also true before it: every request has answered once the network is idle
+    await page.waitForLoadState('networkidle')
     await expect(header(page)).toHaveText(title)
     await expect(header(page).locator('p')).toHaveCount(0)
   })
