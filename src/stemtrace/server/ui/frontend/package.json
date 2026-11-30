@@ -26,7 +26,6 @@
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-virtual": "3.14.21",
     "clsx": "^2.1.1",
-    "date-fns": "^4.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
