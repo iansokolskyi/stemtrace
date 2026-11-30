@@ -6994,8 +6994,8 @@
  },
  "chord@chord_unlock": {
   "member_fields": {
-   "member_count": 4,
-   "member_name": null
+   "member_count": 3,
+   "member_name": "add"
   },
   "nodes": {
    "2de39d07-9168-4e67-bd6e-5827029bc330": {
@@ -7171,8 +7171,8 @@
  },
  "chord@chord_unlock@field": {
   "member_fields": {
-   "member_count": 4,
-   "member_name": null
+   "member_count": 3,
+   "member_name": "add"
   },
   "nodes": {
    "2de39d07-9168-4e67-bd6e-5827029bc330": {
@@ -11675,8 +11675,8 @@
  },
  "chord_with_chain_body@chord_unlock": {
   "member_fields": {
-   "member_count": 3,
-   "member_name": null
+   "member_count": 2,
+   "member_name": "add"
   },
   "nodes": {
    "164f2c0b-9a03-41e4-9288-8f663e66147b": {
@@ -11853,8 +11853,8 @@
  },
  "chord_with_chain_body@chord_unlock@field": {
   "member_fields": {
-   "member_count": 3,
-   "member_name": null
+   "member_count": 2,
+   "member_name": "add"
   },
   "nodes": {
    "164f2c0b-9a03-41e4-9288-8f663e66147b": {

@@ -10,6 +10,8 @@ import type { GraphNode, NodeType } from '@/api/client'
 
 /** A container with more members than this shows the first three, the failed ones and "+N more". */
 export const COLLAPSE_AT = 12
+/** Celery's chord poll task: a child of the chord that is drawn, but never one of its members. */
+const CHORD_UNLOCK = 'celery.chord_unlock'
 /** Members kept visible, besides the failed ones, in a collapsed container. */
 export const COLLAPSED_HEAD = 3
 
@@ -440,11 +442,16 @@ export function layoutFlow(
       .map((row) => row.filter((cell) => !placed.has(cell)))
       .filter((row) => row.length > 0)
     const rowFailed = (row: string[]): boolean => row.some(hasFailure)
-    const collapsible = rows.length > COLLAPSE_AT
+    // chord_unlock is drawn among the members, but it is not one: no count, name or "+N more"
+    // includes it, and a collapsed container keeps it in view
+    const isUnlock = (row: string[]): boolean => nodes[row[0]].name === CHORD_UNLOCK
+    const memberRows = rows.filter((row) => !isUnlock(row))
+    const collapsible = memberRows.length > COLLAPSE_AT
     const isExpanded = collapsible && expanded.has(id)
     const collapsed = collapsible && !isExpanded
+    let membersSeen = 0
     const shown = collapsed
-      ? rows.filter((row, index) => index < COLLAPSED_HEAD || rowFailed(row))
+      ? rows.filter((row) => isUnlock(row) || membersSeen++ < COLLAPSED_HEAD || rowFailed(row))
       : rows
     const shownRows = new Set(shown)
     const hidden = collapsed ? rows.filter((row) => !shownRows.has(row)) : []
@@ -495,7 +502,7 @@ export function layoutFlow(
             seq: seq++,
           }
           tasks.push(mark)
-          if (k === item.row.length - 1) rowEnds.push(mark)
+          if (k === item.row.length - 1 && !isUnlock(item.row)) rowEnds.push(mark)
           anchors.set(cell, { x: cx, y: cy })
           track.ids.push(cell)
           if (isFailedState(nodes[cell].state)) track.failed = true
@@ -552,11 +559,11 @@ export function layoutFlow(
     })
 
     // Member counts are over every member, shown or not
-    const memberStates = rows.map((row) => {
+    const memberStates = memberRows.map((row) => {
       const failedCell = row.find((cell) => isFailedState(nodes[cell].state))
       return nodes[failedCell ?? row[row.length - 1]].state
     })
-    const lastNames = rows.map((row) => nodes[row[row.length - 1]].name)
+    const lastNames = memberRows.map((row) => nodes[row[row.length - 1]].name)
     // An empty last segment ("app.") is no name: the title falls back to "N tasks"
     const sharedName =
       (lastNames.length > 0 && lastNames.every((name) => name === lastNames[0])
@@ -590,8 +597,8 @@ export function layoutFlow(
         id: `${id}:not-run`,
         chordId: id,
         reason: notRunReason,
-        text: notRunText(notRunReason, failedCount, rows.length),
-        ...notRunParts(notRunReason, failedCount, rows.length),
+        text: notRunText(notRunReason, failedCount, memberRows.length),
+        ...notRunParts(notRunReason, failedCount, memberRows.length),
         x: outsideX,
         y: top,
         w: NOT_RUN_W,
@@ -650,11 +657,11 @@ export function layoutFlow(
       w,
       h,
       hub,
-      memberCount: rows.length,
+      memberCount: memberRows.length,
       sharedName,
       succeeded,
       failed: failedCount,
-      other: rows.length - succeeded - failedCount,
+      other: memberRows.length - succeeded - failedCount,
       tracks: [...tracks.values()],
       callbackId,
       collapsible,

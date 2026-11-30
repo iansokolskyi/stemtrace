@@ -270,3 +270,43 @@ def test_member_fields_row_10_an_empty_last_segment_is_no_name(name: str) -> Non
     )
 
     assert _fields(nodes, "g") == (3, None)
+
+
+@pytest.mark.parametrize("position", [0, 1, 3])
+@pytest.mark.parametrize("members", [1, 3])
+def test_member_fields_do_not_count_chord_unlock(position: int, members: int) -> None:
+    """Celery's ``celery.chord_unlock`` poll task is a child of the chord, never a member.
+
+    Swept over its place among the heads (first, middle, last) and the number of headers.
+    """
+    heads = [f"h{i}" for i in range(members)]
+    heads.insert(min(position, members), "unlock")
+    nodes = _flow(
+        _box("c", NodeType.CHORD, (*heads, "cb"), chord_id="cb"),
+        *(_task(h, "app.add", group_id="c") for h in heads if h != "unlock"),
+        _task("unlock", "celery.chord_unlock"),
+        _task("cb", "app.tsum"),
+    )
+
+    assert _fields(nodes, "c") == (members, "add")
+
+
+def test_member_fields_of_a_chord_of_only_chord_unlock_are_zero() -> None:
+    nodes = _flow(
+        _box("c", NodeType.CHORD, ("unlock",)),
+        _task("unlock", "celery.chord_unlock"),
+    )
+
+    assert _fields(nodes, "c") == (0, None)
+
+
+def test_member_fields_of_the_chord_unlock_capture_do_not_count_the_unlock() -> None:
+    """The recorded ``chord@chord_unlock`` flow: 3 ``flows.add`` headers, the callback, the unlock."""
+    store = GraphStore()
+    for raw in _CAPTURES["chord@chord_unlock"]:
+        store.add_event(TaskEvent.model_validate(raw))
+    page = store.get_root_flows()
+
+    summary = page.summaries[page.roots[0].task_id]
+
+    assert (summary.member_count, summary.member_name) == (3, "add")

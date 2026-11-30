@@ -695,11 +695,15 @@ test.describe('layoutFlow: the shared task of a container', () => {
     let named = 0
     let chained = 0
     for (const name of Object.keys(allCaptures())) {
-      const { layout } = layoutOf(name)
+      const { layout, nodes } = layoutOf(name)
       for (const task of layout.tasks) {
         const box = layout.containers.find((entry) => entry.id === task.containerId)
         const ends = box ? rowEnds(layout, box.id) : []
-        const expected = Boolean(box?.sharedName) && ends.includes(task.id)
+        // chord_unlock is drawn in the container but is not a member, so it is never the shared task
+        const expected =
+          Boolean(box?.sharedName) &&
+          ends.includes(task.id) &&
+          nodes[task.id].name !== 'celery.chord_unlock'
         expect(task.sharedTask, `${name}: ${task.id}`).toBe(expected)
         if (task.sharedTask) named++
         if (box?.sharedName && !expected) chained++
