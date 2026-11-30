@@ -28,6 +28,9 @@ export interface Brush {
 
 const MARGIN = { l: 40, r: 6, t: 22, b: 22 }
 const GAP_MIN_BAR = 6
+// Half an `HH:MM` tick label and the `UTC` axis label plus a gap, at 11 px
+const TICK_HALF_PX = 16
+const UTC_LABEL_PX = 28
 const DRAG_PX = 4
 
 /** The tick step of the y axis: 1, 2 or 5 times a power of ten. */
@@ -381,8 +384,19 @@ export function RunsChart({
                   </text>
                 )
               })}
+              {/* The axis names its zone once, at its right end; a tick label that would touch it is skipped */}
+              <text
+                x={width - MARGIN.r}
+                y={height - 6}
+                textAnchor="end"
+                fontSize={11}
+                fill="var(--muted)"
+              >
+                UTC
+              </text>
               {buckets.map((b, i) =>
-                i % every === 0 ? (
+                i % every === 0 &&
+                MARGIN.l + i * bw + TICK_HALF_PX < width - MARGIN.r - UTC_LABEL_PX ? (
                   <g key={b.start}>
                     <line
                       x1={MARGIN.l + i * bw}
@@ -394,12 +408,11 @@ export function RunsChart({
                     <text
                       x={MARGIN.l + i * bw}
                       y={height - 6}
-                      textAnchor={i === 0 ? 'start' : 'middle'}
+                      textAnchor="middle"
                       fontSize={11}
                       fill="var(--muted)"
                     >
-                      {/* The first tick names the zone once, so the axis never reads as local time */}
-                      {i === 0 ? `${clock(b.start)} UTC` : clock(b.start)}
+                      {clock(b.start)}
                     </text>
                   </g>
                 ) : null,

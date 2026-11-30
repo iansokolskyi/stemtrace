@@ -3,7 +3,7 @@
  * axis, the rows and the critical path. The rules are written out in the PR that added this file.
  */
 import type { GraphNode } from '@/api/client'
-import { formatSpan, formatTime } from '@/utils/format'
+import { formatSpan } from '@/utils/format'
 import type { FlowLayout } from './layoutFlow'
 
 /** The axis never spans less than this, so one task still has a scale. */
@@ -356,7 +356,9 @@ function axisOf(t0: number, t1: number, settledEnd: number, cut: boolean): Axis 
     ticks.push({
       t: t0 + offset,
       label:
-        offset === 0 ? `start ${formatTime(new Date(t0).toISOString())}` : `+${formatSpan(offset)}`,
+        offset === 0
+          ? `start ${new Date(t0).toISOString().slice(11, 19)} UTC`
+          : `+${formatSpan(offset)}`,
     })
   }
   return { t0, t1, settledEnd, cut, ticks }

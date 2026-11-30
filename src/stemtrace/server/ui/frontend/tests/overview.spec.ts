@@ -182,13 +182,29 @@ test.describe('Overview', () => {
     await expect(panelOf(page)).toBeVisible()
   })
 
-  test('the axis and a selected span name their time zone once', async ({ page }) => {
+  for (const width of [400, 1280]) {
+    test(`at ${width}px the axis names its zone once and no labels touch`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await openOverview(page)
+      const labels = page.locator('[data-testid="runs-chart"] svg text').filter({
+        hasText: /^(\d\d:\d\d|UTC)$/,
+      })
+      await expect(labels.filter({ hasText: /^UTC$/ })).toHaveCount(1)
+      const boxes = await labels.evaluateAll((els) =>
+        els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]),
+      )
+      boxes.sort((a, b) => a[0] - b[0])
+      expect(boxes.length).toBeGreaterThan(2)
+      for (let i = 1; i < boxes.length; i++) {
+        expect(boxes[i][0], `label ${i} starts after label ${i - 1} ends`).toBeGreaterThan(
+          boxes[i - 1][1] + 2,
+        )
+      }
+    })
+  }
+
+  test('a selected span names its time zone', async ({ page }) => {
     await openOverview(page)
-    const ticks = page
-      .locator('[data-testid="runs-chart"] svg text')
-      .filter({ hasText: /\d\d:\d\d/ })
-    await expect(ticks.filter({ hasText: /^\d\d:\d\d UTC$/ })).toHaveCount(1)
-    await expect(ticks.first()).toHaveText(/ UTC$/)
     await page.getByTestId('chart-bar').nth(0).click()
     await expect(panelOf(page).getByRole('heading').first()).toHaveText(/^\d\d:\d\d–\d\d:\d\d UTC$/)
   })

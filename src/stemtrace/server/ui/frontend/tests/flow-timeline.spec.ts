@@ -91,7 +91,7 @@ test.describe('Timeline rows', () => {
     await expect(rows(page)).toHaveCount(4)
     await expect(rows(page).first()).toHaveAttribute('data-row-id', 'c0')
     await expect(rows(page).last()).toHaveAttribute('data-row-id', 'c3')
-    await expect(timelinePanel(page)).toContainText(/start \d\d:\d\d:\d\d/)
+    await expect(timelinePanel(page)).toContainText(/start \d\d:\d\d:\d\d UTC/)
     await expect(timelinePanel(page)).toContainText('+1.0s')
     await expect(timelinePanel(page)).toContainText('+2.0s')
   })
