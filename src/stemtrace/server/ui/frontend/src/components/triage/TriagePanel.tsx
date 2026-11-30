@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTask } from '@/api/queries'
 import { KIND_WORD } from '@/components/anomalies/anomalies'
@@ -110,9 +110,14 @@ function Crumb({
 const ICON_BUTTON =
   'inline-flex size-8 flex-none items-center justify-center rounded-[3px] bg-raised text-ink hover:bg-press'
 
+/** The drawer's width: 46% of the page beside the sidebar, or 80% when expanded. */
+const panelWidth = (wide: boolean): string =>
+  `clamp(420px, calc((100vw - 244px) * ${wide ? '.8' : '.46'}), ${wide ? '1100px' : '720px'})`
+
 /**
- * The triage panel: an overlay drawer on the right (a full-screen sheet below 900px) over the
- * Overview, which never reflows. It shows the top of the stack in the `panel` URL value; rows push
+ * The triage panel: a drawer on the right (a full-screen sheet below 900px). From 1280px the page
+ * beside it narrows by the drawer's width, so the tiles and the chart stay in reach; below that,
+ * and while expanded, it is an overlay. It shows the top of the stack in the `panel` URL value; rows push
  * deeper entries, the crumb (from two entries) and Esc go back, and × closes. The heading takes
  * focus on every change, and closing returns focus to the opener.
  */
@@ -130,6 +135,17 @@ export function TriagePanel({ data }: { data: PanelData }): ReactElement | null 
   const prevText = useEntryText(prev ?? { kind: 'runs', id: '' }, data)
   const open = stack.length > 0
   const topKey = top ? openerKey(top) : undefined
+  const pushesPage = useMediaQuery('(min-width: 1280px)')
+
+  // The page's column ends where the drawer begins; the expanded drawer would leave it too narrow
+  useLayoutEffect(() => {
+    const main = document.getElementById('main')
+    if (!open || !pushesPage || wide || !main) return
+    main.style.marginRight = panelWidth(false)
+    return () => {
+      main.style.marginRight = ''
+    }
+  }, [open, pushesPage, wide])
 
   // Esc goes back one level, unless a dialog (the search palette) or the drawer owns it
   useEffect(() => {
@@ -174,16 +190,12 @@ export function TriagePanel({ data }: { data: PanelData }): ReactElement | null 
   }, [open, isSheet])
 
   if (!open || !top) return null
-  const width = wide ? '.8' : '.46'
-  const max = wide ? '1100px' : '720px'
 
   return createPortal(
     <aside
       aria-label="Triage panel"
       data-testid="triage-panel"
-      style={
-        isSheet ? undefined : { width: `clamp(420px, calc((100vw - 244px) * ${width}), ${max})` }
-      }
+      style={isSheet ? undefined : { width: panelWidth(wide) }}
       className={clsx(
         'fixed flex flex-col bg-surface',
         isSheet ? 'inset-0 z-50' : 'top-[52px] right-0 bottom-0 z-28 rounded-tl-lg shadow-side',
