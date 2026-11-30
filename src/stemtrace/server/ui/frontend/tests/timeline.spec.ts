@@ -319,7 +319,7 @@ test.describe('buildTimeline: the axis', () => {
 
     expect(timeline.axis?.ticks.map((tick) => tick.t - T0)).toEqual([0, 500, 1000, 1500, 2000])
     expect(timeline.axis?.ticks.map((tick) => tick.label)).toEqual([
-      expect.stringMatching(/^start \d\d:\d\d:\d\d$/),
+      `start ${new Date(T0).toISOString().slice(11, 19)} UTC`,
       '+500ms',
       '+1.0s',
       '+1.5s',
