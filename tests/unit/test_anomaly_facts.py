@@ -2,7 +2,6 @@
 
 from stemtrace.core.anomalies import (
     NodeFacts,
-    NodeLink,
     TimelineEntry,
     classify_anomalies,
 )
@@ -61,13 +60,13 @@ def test_classifier_facts_keep_a_link_for_every_task_that_cannot_be_flagged() ->
 
     assert [n.task_id for n in facts.nodes] == ["P"]
     assert sorted(
-        NodeLink(link.task_id, link.reported_parent_id, link.last_updated)
+        (link.task_id, link.reported_parent_id, link.last_updated)
         for link in facts.links
     ) == [
-        NodeLink("c0", "P", at(50)),
-        NodeLink("c1", "c0", at(50)),
-        NodeLink("c2", "c1", at(50)),
-        NodeLink("r", None, at(5)),
+        ("c0", "P", at(50)),
+        ("c1", "c0", at(50)),
+        ("c2", "c1", at(50)),
+        ("r", None, at(5)),
     ]
 
 

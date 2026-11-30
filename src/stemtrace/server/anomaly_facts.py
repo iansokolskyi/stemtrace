@@ -23,8 +23,6 @@ from stemtrace.server.store import WorkerTimelineEntry
 __all__ = [
     "ClassifierFacts",
     "classifier_facts",
-    "node_facts",
-    "runtime_facts",
     "timeline_facts",
 ]
 
