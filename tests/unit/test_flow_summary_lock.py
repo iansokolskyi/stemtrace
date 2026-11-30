@@ -558,3 +558,23 @@ def test_get_root_flows_with_a_row_end_evicted_before_its_events_are_read_names_
         e.task_id: len(e.events) for e in next(iter((page.member_ends or {}).values()))
     }
     assert ends == {"m11": 0, "m12": 1, "m13": 1}
+
+
+def test_get_root_flows_with_the_flow_evicted_after_the_page_hold_reads_a_slice_a_hold() -> (
+    None
+):
+    """Missing IDs count toward a slice too, so draining an evicted flow is no one long hold."""
+    store = _group_store(1_000)
+    root = _snapshot(store._graph.nodes[store.get_root_flows(limit=1).roots[0].task_id])
+    kept = _longest_hold(store, lambda s: s._read_flow(root))
+    store._max_nodes = 50  # newer tasks evict the whole group, as between two holds
+    for i in range(50):
+        _member(store, i, group=None, prefix="new")
+    gone = sum(member not in store._graph.nodes for member in root.children)
+    assert gone >= 900, f"only {gone} members were evicted"
+
+    drained = _longest_hold(store, lambda s: s._read_flow(root))
+
+    assert drained <= kept, (
+        f"one hold did {drained} events; a slice of copies did {kept}"
+    )
