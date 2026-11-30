@@ -1,8 +1,8 @@
 /**
  * TanStack Query hooks for API data fetching.
  *
- * Polling is only enabled when WebSocket is disconnected.
- * When WS is connected, real-time updates come via WS invalidation.
+ * Most hooks poll only while the WebSocket is disconnected; with it connected, WS events
+ * invalidate them. A hook that polls with the socket up (the registry page) says so itself.
  */
 
 import {
