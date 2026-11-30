@@ -182,10 +182,23 @@ test.describe('Overview', () => {
     await expect(panelOf(page)).toBeVisible()
   })
 
-  for (const width of [400, 1280]) {
-    test(`at ${width}px the axis names its zone once and no labels touch`, async ({ page }) => {
+  for (const [width, count] of [400, 900, 1280, 1600].flatMap((w) =>
+    [12, 22, 73, 300, 1440].map((n) => [w, n] as const),
+  )) {
+    test(`at ${width}px with ${count} buckets the axis names its zone once and no labels touch`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width, height: 900 })
-      await openOverview(page)
+      await openOverview(
+        page,
+        '/',
+        ({ scenario }) => {
+          scenario.start = scenario.start + scenario.buckets.length * 300_000 - count * 300_000
+          scenario.buckets = Array.from({ length: count }, (_, i) => scenario.buckets[i % 12])
+        },
+        { bars: false },
+      )
+      await expect(page.getByTestId('chart-bar')).toHaveCount(count)
       const labels = page.locator('[data-testid="runs-chart"] svg text').filter({
         hasText: /^(\d\d:\d\d|UTC)$/,
       })

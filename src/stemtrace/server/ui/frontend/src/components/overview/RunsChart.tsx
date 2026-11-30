@@ -30,6 +30,9 @@ const MARGIN = { l: 40, r: 6, t: 22, b: 22 }
 const GAP_MIN_BAR = 6
 // Half an `HH:MM` tick label and the `UTC` axis label plus a gap, at 11 px
 const TICK_HALF_PX = 16
+// Tick labels are `HH:MM` at 11 px (about 30 px) plus a gap; strides are whole hours and halves
+const TICK_MIN_GAP_PX = 44
+const TICK_STRIDES = [1, 2, 3, 4, 6, 12, 24, 36, 48, 72, 144, 288, 576, 1440]
 const UTC_LABEL_PX = 28
 const DRAG_PX = 4
 
@@ -181,7 +184,11 @@ export function RunsChart({
     return found
   })()
 
-  const every = n > 24 ? 12 : 2
+  // Every 2nd (or 12th) bucket, wider still when the bars are too narrow for a label each
+  const every = Math.max(
+    n > 24 ? 12 : 2,
+    TICK_STRIDES.find((stride) => stride * bw >= TICK_MIN_GAP_PX) ?? n,
+  )
   const gap = bw > GAP_MIN_BAR ? 1.5 : 0.5
   const shown = hover !== null ? buckets[hover] : undefined
   // The tooltip sits right of the bar (the box has 12px of padding), and flips left near the edge
