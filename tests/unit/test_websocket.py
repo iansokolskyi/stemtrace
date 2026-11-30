@@ -175,12 +175,12 @@ class TestWebSocketManagerBroadcastLoop:
 
         # Loop should be running, has internal task
         assert ws_manager._broadcast_task is not None
-        assert ws_manager._loop is not None
+        assert ws_manager._target is not None
 
         await ws_manager.stop_broadcast_loop()
 
         assert ws_manager._broadcast_task is None
-        assert ws_manager._loop is None
+        assert ws_manager._target is None
 
     @pytest.mark.asyncio
     async def test_queue_event_no_loop(

@@ -50,10 +50,6 @@ class WebSocketManager:
         self._broadcast_task: asyncio.Task[None] | None = None
 
     @property
-    def _loop(self) -> asyncio.AbstractEventLoop | None:
-        return self._target[0] if self._target else None
-
-    @property
     def is_broadcasting(self) -> bool:
         """Whether a broadcast loop is running."""
         return self._target is not None
