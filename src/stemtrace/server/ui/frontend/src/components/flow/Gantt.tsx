@@ -28,6 +28,8 @@ const CUT_LABEL_W = 140
 /** Characters of a label that fit per pixel of the label column (12 px sans). */
 const CHAR_W = 6.6
 const MIN_BAR_W = 3
+/** Least space between two axis tick labels. */
+const AXIS_LABEL_GAP = 6
 
 interface GanttProps {
   timeline: Timeline
@@ -108,6 +110,16 @@ export function Gantt({
   const joinKey = (row: TimelineRow): string => (row.kind === 'more' ? `${row.id}:more` : row.id)
   // The first row of a key wins, as `rows.find` did: a not-run row can share its chord's id
   const rowByKey = new Map<string, TimelineRow>()
+  // The tick labels that fit: one that would run into the previous label is left off, its tick
+  // mark stays ("start 12:00:00 UTC" is wider than the gap to the next tick at the narrowest width)
+  const labelled = new Set<number>()
+  let labelEnd = Number.NEGATIVE_INFINITY
+  for (const tick of axis?.ticks ?? []) {
+    const left = x(tick.t) + 4
+    if (left < labelEnd + AXIS_LABEL_GAP) continue
+    labelled.add(tick.t)
+    labelEnd = left + tick.label.length * CHAR_W
+  }
   const yMid = new Map<string, number>()
   rows.forEach((row, index) => {
     const key = joinKey(row)
@@ -151,9 +163,11 @@ export function Gantt({
                   y1={AXIS_H - 6}
                   y2={AXIS_H}
                 />
-                <text className="gantt-m" x={x(tick.t) + 4} y={17}>
-                  {tick.label}
-                </text>
+                {labelled.has(tick.t) && (
+                  <text className="gantt-m" x={x(tick.t) + 4} y={17}>
+                    {tick.label}
+                  </text>
+                )}
               </g>
             ))}
           </svg>
