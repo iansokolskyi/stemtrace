@@ -203,16 +203,24 @@ test.describe('Overview', () => {
         hasText: /^(\d\d:\d\d|UTC)$/,
       })
       await expect(labels.filter({ hasText: /^UTC$/ })).toHaveCount(1)
-      const boxes = await labels.evaluateAll((els) =>
-        els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]),
-      )
-      boxes.sort((a, b) => a[0] - b[0])
-      expect(boxes.length).toBeGreaterThan(2)
-      for (let i = 1; i < boxes.length; i++) {
-        expect(boxes[i][0], `label ${i} starts after label ${i - 1} ends`).toBeGreaterThan(
-          boxes[i - 1][1] + 2,
+      // The chart lays out again once it has measured its box, so poll until it settles
+      const touching = async (): Promise<string[]> => {
+        const boxes = await labels.evaluateAll((els) =>
+          els.map((e) => {
+            const r = e.getBoundingClientRect()
+            return { text: e.textContent ?? '', left: r.left, right: r.right }
+          }),
         )
+        boxes.sort((a, b) => a.left - b.left)
+        return boxes.length < 3
+          ? ['fewer than 3 labels']
+          : boxes
+              .slice(1)
+              .flatMap((box, i) =>
+                box.left > boxes[i].right + 2 ? [] : [`${boxes[i].text} touches ${box.text}`],
+              )
       }
+      await expect.poll(touching).toEqual([])
     })
   }
 
