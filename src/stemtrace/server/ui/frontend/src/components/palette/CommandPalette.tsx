@@ -151,6 +151,9 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
   }
 
   function onKeyDown(event: KeyboardEvent): void {
+    // A key that picks or cancels an IME candidate belongs to the IME, whichever key it is
+    // (WebKit sends the committing key with isComposing already false, but keyCode 229)
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
     if (event.key === 'Escape') {
       // Only this dialog closes: the drawer's own Escape listener must not see it
       event.stopPropagation()
@@ -165,9 +168,6 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
       setSelectedKey(items[next].key)
       document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' })
     } else if (event.key === 'Enter') {
-      // An Enter that commits an IME composition belongs to the IME
-      // (WebKit sends that Enter with isComposing already false, but keyCode 229)
-      if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
       event.preventDefault()
       // Only the top row can be displaced by the task row the lookup may add on top; a row the
       // reader moved to, or any row once a task row is there, is acted on now
