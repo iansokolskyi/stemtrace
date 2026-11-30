@@ -104,11 +104,15 @@ export function Gantt({
   const x = (t: number): number =>
     axis ? labelW + 8 + ((t - axis.t0) / (axis.t1 - axis.t0)) * plotW : labelW + 8
 
+  // A "+N more" row shares its container's id, so its join key carries a suffix
+  const joinKey = (row: TimelineRow): string => (row.kind === 'more' ? `${row.id}:more` : row.id)
+  // The first row of a key wins, as `rows.find` did: a not-run row can share its chord's id
+  const rowByKey = new Map<string, TimelineRow>()
   const yMid = new Map<string, number>()
   rows.forEach((row, index) => {
-    if (row.bar?.hasRun) {
-      yMid.set(row.kind === 'more' ? `${row.id}:more` : row.id, index * ROW_H + ROW_H / 2)
-    }
+    const key = joinKey(row)
+    if (!rowByKey.has(key)) rowByKey.set(key, row)
+    if (row.bar?.hasRun) yMid.set(key, index * ROW_H + ROW_H / 2)
   })
   const joins = timeline.path
     .filter((id) => yMid.has(id))
@@ -212,10 +216,8 @@ export function Gantt({
               />
             ))}
             {joins.map(([from, to]) => {
-              const a = rows.find(
-                (row) => (row.kind === 'more' ? `${row.id}:more` : row.id) === from,
-              )
-              const b = rows.find((row) => (row.kind === 'more' ? `${row.id}:more` : row.id) === to)
+              const a = rowByKey.get(from)
+              const b = rowByKey.get(to)
               if (!a?.bar || !b?.bar) return null
               const x1 = x(a.bar.end)
               const x2 = x(b.bar.runFrom)
