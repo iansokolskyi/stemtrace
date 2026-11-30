@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 
 import { setupMockApi } from './fixtures/mock-api'
+import { createAnomaly } from './fixtures/mock-data'
 import { mockOverview, spikeScenario } from './fixtures/overview'
 import {
   ANOMALIES_ENDPOINT,
@@ -374,6 +375,32 @@ test.describe('Overview states', () => {
     await expect(staleLine(page)).not.toContainText(/from 12:0[1-9]/)
     await expect(staleLine(page)).toHaveCount(1)
   })
+
+  // Both lists in one card: while the stale line is up neither count is current (V1b)
+  for (const { name, endpoint } of [
+    { name: 'failures', endpoint: FAILURES_ENDPOINT },
+    { name: 'anomalies', endpoint: ANOMALIES_ENDPOINT },
+  ]) {
+    test(`the ${name} query failing alone hides both sub-heading counts under the stale line`, async ({
+      page,
+    }) => {
+      await open(page, async () => {}, {
+        clock: true,
+        anomalies: [createAnomaly('unregistered', { name: 'billing.sync', task_count: 2 })],
+      })
+      await expect(page.getByTestId('overview-anomaly')).toHaveCount(1)
+      await expect(page.getByTestId('anomalies-count')).toHaveText('1')
+      await expect(page.getByTestId('failures-count')).toHaveText('3')
+
+      await failSummaryEndpoints(page, { endpoints: [endpoint] })
+      await pollAndRetry(page)
+
+      await expect(staleLine(page)).toBeVisible(AFTER_RETRIES)
+      await expect(page.getByTestId('overview-anomaly')).toHaveCount(1)
+      await expect(page.getByTestId('anomalies-count')).toHaveCount(0)
+      await expect(page.getByTestId('failures-count')).toHaveCount(0)
+    })
+  }
 
   test('the empty failures list stays while the failures keep failing, and the page says why', async ({
     page,
