@@ -656,10 +656,12 @@ for (const theme of ['light', 'dark'] as const) {
     test(`command palette, ${theme}, ${width}px`, async ({ page }) => {
       await page.routeWebSocket(/\/ws$/, () => {})
       const api = await setupMockApi(page, { useDefaults: false })
-      api.addTasks([
-        createSuccessTask('shop.orders.reconcile', 1),
-        createFailedTask('shop.mail.send_receipt', 'SmtpError: refused', 'Traceback'),
-      ])
+      // Different times, so no two rows of the palette carry the same "ago"
+      const reconcile = createSuccessTask('shop.orders.reconcile', 1)
+      const receipt = createFailedTask('shop.mail.send_receipt', 'SmtpError: refused', 'Traceback')
+      reconcile.last_updated = '2026-10-17T11:55:00Z'
+      receipt.last_updated = '2026-10-17T09:30:00Z'
+      api.addTasks([reconcile, receipt])
       api.setRegistry([
         createRegistryEntry('shop.orders.reconcile', 4),
         createRegistryEntry('shop.mail.send_receipt', 2),

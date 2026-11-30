@@ -64,6 +64,9 @@ export function RecentRuns({ runs: held, view }: RecentRunsProps): ReactElement 
                         // panel is about 690 px wide at 1280 and the seven columns need the rest;
                         // max-w-0 lets it shrink below its text
                         column.id === 'name' && 'w-full max-w-0 min-w-[180px]',
+                        // A long queue name ("billing.reports.high_priority") would push Runtime
+                        // and Started out of the panel: it is cut, and `title` has it in full
+                        column.id === 'queue' && 'max-w-[112px] truncate',
                       )}
                     >
                       {column.id === 'state' ? (
@@ -79,6 +82,7 @@ export function RecentRuns({ runs: held, view }: RecentRunsProps): ReactElement 
                         </Link>
                       ) : (
                         <span
+                          title={column.id === 'queue' ? (run.queue ?? undefined) : undefined}
                           className={clsx(
                             column.id === 'queue' && 'font-mono',
                             (column.id === 'started' || column.id === 'queue_wait') && 'text-muted',

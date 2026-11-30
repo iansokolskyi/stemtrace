@@ -46,7 +46,7 @@ export type Grade = 'ok' | 'warn' | 'bad'
 /**
  * `ok` within the `warn` ratio of the baseline, `warn` from it, `bad` from the `bad` ratio. With
  * `both`, a fall counts as much as a rise (a runs rate that halves is as odd as one that doubles).
- * A zero baseline has nothing to compare with: `ok`.
+ * With no ratio to take from a zero baseline, a rise is `warn` and anything else `ok`.
  */
 export function gradeOf(
   value: number,
@@ -73,6 +73,9 @@ export function baselineNote(grade: Grade, value: number, baseline: number): str
     ? `${ratio.toFixed(1)}×`
     : `${ratio > 1 ? '+' : '−'}${Math.abs((ratio - 1) * 100).toFixed(0)}%`
 }
+
+/** What a p95 tile's tooltip says when its note is "Above baseline" from a 0 ms p95. */
+export const ZERO_P95_HINT = 'The earlier p95 was 0ms.'
 
 /** The words behind a tile's note, for its tooltip: `Above baseline: +40%`, or `In baseline`. */
 export function baselineHint(grade: Grade, value: number, baseline: number): string {
