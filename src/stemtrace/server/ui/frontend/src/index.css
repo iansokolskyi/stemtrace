@@ -399,6 +399,10 @@ body {
   /* Later cells paint after this one; without it an offline cell's tint covers the rule */
   z-index: 1;
 }
+/* The selected cell's 2px outline is drawn last in its own stacking context, above any rule */
+.worker-cell[data-on] {
+  z-index: 2;
+}
 .worker-cell:nth-child(2n + 1)::before {
   content: "";
 }
