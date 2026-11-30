@@ -14,10 +14,10 @@ import { TracebackToggle } from './TracebackToggle'
 function rowKeys(events: TaskEvent[]): string[] {
   const seen = new Map<string, number>()
   return events.map((event) => {
-    const identity = `${event.state}|${event.retries}|${event.timestamp}`
+    const identity = `${event.state}:${event.retries}:${event.timestamp}`
     const count = seen.get(identity) ?? 0
     seen.set(identity, count + 1)
-    return `${identity}|${count}`
+    return `${identity}:${count}`
   })
 }
 

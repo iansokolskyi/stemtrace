@@ -79,7 +79,7 @@ export function TaskTimeline({ filters }: TaskTimelineProps): ReactElement {
     return (
       <>
         {stale}
-        <Notice>No executions to display</Notice>
+        <Notice>No executions</Notice>
       </>
     )
   }
@@ -87,7 +87,7 @@ export function TaskTimeline({ filters }: TaskTimelineProps): ReactElement {
     return (
       <>
         {stale}
-        <Notice>No timing data available</Notice>
+        <Notice>No timing data</Notice>
       </>
     )
   }
@@ -205,7 +205,8 @@ function TimelineRow({ row, scale }: TimelineRowProps): ReactElement {
         params={{ taskId: task.task_id }}
         className="flex min-w-0 items-center gap-2 text-small text-ink hover:underline"
         title={task.name}
-        aria-label={`${task.name}, ${look.word}`}
+        aria-label={task.name}
+        aria-description={look.word}
       >
         <span
           aria-hidden="true"
@@ -230,9 +231,25 @@ function TimelineRow({ row, scale }: TimelineRowProps): ReactElement {
                 ? 'Earlier attempt'
                 : look.word
           const time = `${utcLabel(part.from, span)} UTC`
-          const content = part.open
-            ? `${words}${hasElapsed ? ` for ${formatSpan(elapsed)}` : ''} · ${time}`
-            : `${words} · ${formatSpan(part.to - part.from)} · ${time}`
+          // Separate elements divided by a rule, not a joiner string (R3)
+          const length = part.open
+            ? hasElapsed
+              ? formatSpan(elapsed)
+              : null
+            : formatSpan(part.to - part.from)
+          const content = (
+            <span
+              data-testid="timeline-tip"
+              className="flex items-center [&>*+*]:ml-2 [&>*+*]:border-l [&>*+*]:border-rule-strong [&>*+*]:pl-2"
+            >
+              <span>{part.open && length ? `${words} for ${length}` : words}</span>
+              {!part.open && length && <span>{length}</span>}
+              <span>{time}</span>
+            </span>
+          )
+          const label = [part.open && length ? `${words} for ${length}` : words]
+            .concat(!part.open && length ? [length] : [], time)
+            .join(' ')
           return (
             <div
               key={part.kind}
@@ -251,7 +268,7 @@ function TimelineRow({ row, scale }: TimelineRowProps): ReactElement {
                 <div
                   data-fill=""
                   role="img"
-                  aria-label={content}
+                  aria-label={label}
                   tabIndex={index === lastIndex ? 0 : undefined}
                   className={clsx(
                     'h-full rounded-[3px]',

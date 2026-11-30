@@ -207,7 +207,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
   } else if (items.length === 0) {
     // "No results" only once every source has answered: a slow first load may hold the match
     if (waitingForId || loading) emptyText = 'Searching…'
-    else emptyText = text ? `No results for “${text}”` : 'No flows or workers yet'
+    else emptyText = text ? `No results for “${text}”` : 'No results'
   }
 
   return (
@@ -241,7 +241,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
           aria-activedescendant={items.length > 0 ? optionId(selected) : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Search task ID, task name, flow or worker…"
+          placeholder="Search"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value)
@@ -296,8 +296,12 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
                   >
                     {item.label}
                   </span>
-                  <span className="ml-auto max-w-[45%] truncate text-small whitespace-nowrap text-muted">
-                    {item.desc}
+                  <span className="ml-auto flex max-w-[45%] items-center overflow-hidden text-small whitespace-nowrap text-muted [&>*+*]:ml-2 [&>*+*]:border-l [&>*+*]:border-rule [&>*+*]:pl-2">
+                    {item.desc.map((part) => (
+                      <span key={part} className="truncate">
+                        {part}
+                      </span>
+                    ))}
                   </span>
                 </div>
               ))}

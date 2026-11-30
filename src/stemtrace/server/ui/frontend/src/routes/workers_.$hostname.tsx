@@ -7,6 +7,7 @@ import { LoadFailure } from '@/components/Notice'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStale } from '@/components/PageStale'
 import { Skeleton, SkeletonRegion } from '@/components/Skeleton'
+import { Fact, Meta } from '@/components/Tag'
 import { TaskName } from '@/components/TaskName'
 import { Panel } from '@/components/task/Panel'
 import { RecentRuns } from '@/components/workers/RecentRuns'
@@ -114,9 +115,10 @@ function WorkerHeader({ worker }: { worker: Worker }) {
           </span>
           <div>
             <h2 className="m-0 text-body font-medium">Offline</h2>
-            <p className="m-0 text-body">
-              Last seen {formatDateTime(worker.last_seen)} ({formatAgo(worker.last_seen)}).
-            </p>
+            <Meta className="text-body">
+              <Fact label="Last seen">{formatDateTime(worker.last_seen)}</Fact>
+              <span>{formatAgo(worker.last_seen)}</span>
+            </Meta>
           </div>
         </div>
       )}
@@ -135,14 +137,10 @@ function RegisteredTasks({ tasks }: { tasks: string[] }) {
   return (
     <Panel
       title="Registered tasks"
-      aside={
-        <span className="text-small text-muted">
-          {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
-        </span>
-      }
+      aside={tasks.length > 0 && <span className="text-small text-muted">{tasks.length}</span>}
     >
       {tasks.length === 0 ? (
-        <p className="m-0 px-4 pt-2 pb-5 text-small text-muted">No registered tasks.</p>
+        <p className="m-0 px-4 pt-2 pb-5 text-small text-muted">No tasks</p>
       ) : (
         <div className="max-h-[420px] overflow-auto">
           <table className="w-full min-w-[320px] border-collapse">

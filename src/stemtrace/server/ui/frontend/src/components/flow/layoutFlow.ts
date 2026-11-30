@@ -95,8 +95,10 @@ export interface PlacedMore {
   hiddenCount: number
   /** Every task of the hidden members, in order (`more` only): the Timeline's aggregate row. */
   hiddenIds: string[]
-  /** "all succeeded", or "3 running, 1 revoked" (`more` only). */
+  /** "all succeeded", or "3 running, 1 revoked" (`more` only), for a screen reader. */
   summary: string
+  /** The same, one part per state (`more` only). */
+  summaryParts: string[]
   seq: number
 }
 
@@ -106,8 +108,12 @@ export interface PlacedNotRun {
   id: string
   chordId: string
   reason: NotRunReason
-  /** "Chord header failed: 1 of 48 tasks failed". */
+  /** "Chord header failed: 1 of 48 tasks failed", for a screen reader. */
   text: string
+  /** `Header failed`. */
+  word: string
+  /** `1 of 48` for a failed header; empty otherwise. */
+  detail: string
   x: number
   y: number
   w: number
@@ -171,18 +177,41 @@ const STATE_WORDS: Record<string, string> = {
   IGNORED: 'ignored',
 }
 
-/** "all succeeded", or "47 succeeded, 1 failed": the states of a set of tasks in words. */
-export function describeStates(states: readonly string[]): string {
+/** ["all succeeded"], or ["47 succeeded", "1 failed"]: the states of a set of tasks, one part each. */
+export function describeStateParts(states: readonly string[]): string[] {
   const counts = new Map<string, number>()
   for (const state of states) counts.set(state, (counts.get(state) ?? 0) + 1)
-  if (counts.size === 1 && counts.has('SUCCESS')) return 'all succeeded'
+  if (counts.size === 1 && counts.has('SUCCESS')) return ['all succeeded']
   return [...counts]
     .sort((a, b) => b[1] - a[1])
     .map(([state, count]) => `${count} ${STATE_WORDS[state] ?? state.toLowerCase()}`)
-    .join(', ')
 }
 
-/** Why a chord's callback did not run, in words. `failed` and `members` fill "M of N tasks failed". */
+/** "all succeeded", or "47 succeeded, 1 failed": the parts in one string, for a screen reader. */
+export function describeStates(states: readonly string[]): string {
+  return describeStateParts(states).join(', ')
+}
+
+/**
+ * Why a chord's callback did not run: a `word` (Header failed) and, for a failure, the `detail`
+ * `1 of 48`. `failed` and `members` fill the detail.
+ */
+export function notRunParts(
+  reason: NotRunReason,
+  failed: number,
+  members: number,
+): { word: string; detail: string } {
+  switch (reason) {
+    case 'header_failed':
+      return { word: 'Header failed', detail: `${failed} of ${members}` }
+    case 'header_revoked':
+      return { word: 'Header revoked', detail: '' }
+    case 'header_ignored':
+      return { word: 'Header ignored', detail: '' }
+  }
+}
+
+/** Why a chord's callback did not run, in words for a screen reader. */
 export function notRunText(reason: NotRunReason, failed: number, members: number): string {
   switch (reason) {
     case 'header_failed':
@@ -485,6 +514,7 @@ export function layoutFlow(
           hiddenCount: item.more.length,
           hiddenIds: item.more.flat(),
           summary: describeStates(states),
+          summaryParts: describeStateParts(states),
           seq: seq++,
         })
       } else {
@@ -498,6 +528,7 @@ export function layoutFlow(
           hiddenCount: 0,
           hiddenIds: [],
           summary: '',
+          summaryParts: [],
           seq: seq++,
         })
       }
@@ -543,6 +574,7 @@ export function layoutFlow(
         chordId: id,
         reason: notRunReason,
         text: notRunText(notRunReason, failedCount, rows.length),
+        ...notRunParts(notRunReason, failedCount, rows.length),
         x: outsideX,
         y: top,
         w: NOT_RUN_W,

@@ -78,26 +78,11 @@ test.describe('Registry page', () => {
     mockApi = isRealMode ? null : await setupMockApi(page, { useDefaults: false })
   })
 
-  test('shows the heading and how many task names are known', async ({ page }) => {
+  test('shows the heading and no count of task names', async ({ page }) => {
     mockApi?.setRegistry(mixed())
     await loadRegistryPage(page, () => page.goto('/registry'))
     await expect(page.getByRole('heading', { name: 'Registry', level: 1 })).toBeVisible()
-    if (isRealMode) {
-      await expect(
-        page.getByText(/^\d+ task names? known to workers or seen on the broker$/),
-      ).toBeVisible()
-      return
-    }
-    await expect(
-      page.getByText('3 task names known to workers or seen on the broker'),
-    ).toBeVisible()
-  })
-
-  test('says "1 task name" for a single task', async ({ page }) => {
-    test.skip(isRealMode, 'Mock-only test')
-    mockApi?.setRegistry([active('app.jobs.add')])
-    await loadRegistryPage(page, () => page.goto('/registry'))
-    await expect(page.getByText('1 task name known to workers or seen on the broker')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 }).locator('xpath=..')).toHaveText('Registry')
   })
 
   test('lists one row per task with name, group, status, 6 h stats and last run', async ({
@@ -110,7 +95,7 @@ test.describe('Registry page', () => {
       // Real Docker mode: the backend's tasks, never the empty state
       await expect(table(page).getByRole('row')).not.toHaveCount(1)
       await expect(page.getByTestId('registry-status').first()).toBeVisible()
-      await expect(page.getByText('No tasks discovered yet')).toHaveCount(0)
+      await expect(page.getByText('No tasks')).toHaveCount(0)
       return
     }
 
@@ -118,7 +103,7 @@ test.describe('Registry page', () => {
       'Task',
       'Group',
       'Status',
-      'Runs (6 h)',
+      'Runs',
       'Fail %',
       'p50',
       'p95',
@@ -137,7 +122,7 @@ test.describe('Registry page', () => {
     await expect(add.nth(STATS_COLUMNS.last)).toHaveText('2m ago')
 
     const old = rowOf(page, 'app.jobs.old_sync').getByRole('cell')
-    await expect(old.nth(2)).toHaveText('Not registered')
+    await expect(old.nth(2)).toHaveText('Unregistered')
     await expect(old.nth(STATS_COLUMNS.runs)).toHaveText('3')
     await expect(old.nth(STATS_COLUMNS.fail)).toHaveText('0%')
     await expect(old.nth(STATS_COLUMNS.p50)).toHaveText('250ms')
@@ -199,16 +184,7 @@ test.describe('Registry page', () => {
       mockApi?.setRegistry([neverRun(ROW)])
       mockApi?.setTaskStats([])
       await loadRegistryPage(page, () => page.goto('/registry'))
-      const before = [
-        `${ROW}Registered by worker-1; it has not run yet.`,
-        'jobs',
-        'Never run',
-        '0',
-        '',
-        '—',
-        '—',
-        'Never',
-      ]
+      const before = [`${ROW}worker-1`, 'jobs', 'Never run', '0', '', '—', '—', 'Never']
       // evaluateAll does not wait for the row: poll until the first snapshot is rendered
       await expect.poll(() => cellsOf(page, ROW)).toEqual(before)
 
@@ -354,19 +330,19 @@ test.describe('Registry page', () => {
     await expect(rowOf(page, 'app.jobs.report')).not.toHaveAttribute('data-problem', 'true')
   })
 
-  test('each status is explained under the name, and an active task has no note', async ({
+  test('a never-run task lists its workers as tags, an unregistered one explains itself on hover', async ({
     page,
   }) => {
     test.skip(isRealMode, 'Mock-only test')
     mockApi?.setRegistry(mixed())
     await loadRegistryPage(page, () => page.goto('/registry'))
     const note = (name: string) => rowOf(page, name).getByTestId('registry-note')
-    await expect(note('app.jobs.old_sync')).toHaveText(
+    await expect(note('app.jobs.old_sync')).toHaveCount(0)
+    await expect(rowOf(page, 'app.jobs.old_sync').getByTestId('registry-status')).toHaveAttribute(
+      'title',
       'No worker has this task registered. New runs with this name may stay in Pending.',
     )
-    await expect(note('app.jobs.report')).toHaveText(
-      'Registered by worker-1, worker-2; it has not run yet.',
-    )
+    await expect(note('app.jobs.report').locator('> span')).toHaveText(['worker-1', 'worker-2'])
     await expect(note('app.jobs.add')).toHaveCount(0)
   })
 
@@ -455,13 +431,13 @@ test.describe('Registry page', () => {
     await expect(table(page).getByRole('columnheader', { name: 'Group' })).toHaveCount(0)
   })
 
-  test('a never-run note names two workers and counts the rest', async ({ page }) => {
+  test('a never-run task shows two worker tags and counts the rest', async ({ page }) => {
     test.skip(isRealMode, 'Mock-only test')
     mockApi?.setRegistry([neverRun('app.jobs.wide', ['w-1', 'w-2', 'w-3', 'w-4', 'w-5'])])
     await loadRegistryPage(page, () => page.goto('/registry'))
-    await expect(rowOf(page, 'app.jobs.wide').getByTestId('registry-note')).toHaveText(
-      'Registered by w-1, w-2 and 3 more; it has not run yet.',
-    )
+    await expect(
+      rowOf(page, 'app.jobs.wide').getByTestId('registry-note').locator('> span'),
+    ).toHaveText(['w-1', 'w-2', '+3 more'])
   })
 
   test('the page asks for a refreshed registry and the badge for the stored one', async ({
@@ -490,7 +466,7 @@ test.describe('Registry page', () => {
     const link = page
       .getByRole('navigation', { name: 'Sections' })
       .getByRole('link', { name: /Registry/ })
-    await expect(link).toContainText('2 not registered')
+    await expect(link).toContainText('2 unregistered')
     await expect(
       page.locator('[data-testid="registry-status"][data-status="not_registered"]'),
     ).toHaveCount(2)
@@ -504,7 +480,7 @@ test.describe('Registry page', () => {
       .getByRole('navigation', { name: 'Sections' })
       .getByRole('link', { name: /Registry/ })
     await expect(link).toBeVisible()
-    await expect(link).not.toContainText('not registered')
+    await expect(link).not.toContainText('unregistered')
   })
 
   test.describe('search', () => {
@@ -527,14 +503,14 @@ test.describe('Registry page', () => {
       const names = () =>
         table(page)
           .getByRole('row')
-          .locator('[title]')
-          .evaluateAll((els) => els.map((el) => el.getAttribute('title')))
+          .locator('a[aria-label]')
+          .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
 
       await search.fill('add')
       await expect.poll(names).toEqual(['app.jobs.add'])
       await search.fill('comms')
       await expect.poll(names).toEqual(['app.mail.send'])
-      await search.fill('not registered')
+      await search.fill('unregistered')
       await expect.poll(names).toEqual(['app.jobs.old_sync'])
       await search.fill('never run')
       await expect.poll(names).toEqual(['app.jobs.report'])
@@ -558,7 +534,7 @@ test.describe('Registry page', () => {
   test('shows an empty state when no tasks are known', async ({ page }) => {
     test.skip(isRealMode, 'Mock-only test')
     await loadRegistryPage(page, () => page.goto('/registry'))
-    await expect(page.getByText('No tasks discovered yet')).toBeVisible()
+    await expect(page.getByText('No tasks')).toBeVisible()
     await expect(table(page)).toHaveCount(0)
     await expect(page.getByRole('searchbox')).toHaveCount(0)
   })

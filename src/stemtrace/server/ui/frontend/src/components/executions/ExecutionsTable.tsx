@@ -6,13 +6,13 @@ import type { ExecutionRow, FetchExecutionsParams } from '@/api/client'
 import { useExecutions, useRegisteredTask } from '@/api/queries'
 import { useNextPage } from '@/hooks/useNextPage'
 import { useViewState } from '@/hooks/useViewState'
-import { hasDates, WINDOW_WORDS } from '@/routes/-search'
 import { formatCount } from '@/utils/format'
 import { AnomalyFlag } from '../anomalies/AnomalyFlag'
 import { LoadFailure, MoreFailed } from '../Notice'
 import { PageStale } from '../PageStale'
 import { StatusChip } from '../StatusChip'
 import { TableSkeleton } from '../TableSkeleton'
+import { Tag, Tags } from '../Tag'
 import { TaskName } from '../TaskName'
 import { type Column, columnsFor } from './columns'
 import { type Density, ROW_HEIGHT } from './density'
@@ -138,7 +138,6 @@ function EmptyTable({
   const columns = columnsFor([])
   const template = columns.map((column) => column.track).join(' ')
   const minWidth = columns.reduce((sum, column) => sum + column.min, 0)
-  const during = hasDates(params) ? 'this time window' : WINDOW_WORDS[params.within ?? '']
   // An exact name that no run matches may still be a task the workers have registered
   const { data: registered } = useRegisteredTask(params.name_exact)
   const neverRun = registered?.status === 'never_run'
@@ -156,8 +155,14 @@ function EmptyTable({
       <div data-testid="executions-empty" className="px-4 py-8 text-center text-small text-muted">
         <p data-testid="executions-empty-text" className="m-0">
           {filtered ? 'No executions match these filters' : 'No executions'}
-          {during && ` in ${during}`}.{neverRun && ' This task is registered but has never run.'}
         </p>
+        {neverRun && (
+          <Tags className="mt-2 justify-center">
+            <Tag testId="never-run-tag" title="This task is registered but has never run">
+              Never run
+            </Tag>
+          </Tags>
+        )}
         {!filtered && <p className="m-0 mt-1">Run a Celery task to see it here.</p>}
         {onClear && (
           <button
@@ -247,8 +252,8 @@ function TableBox({
   return (
     <div>
       <div className="flex h-8 items-center justify-between text-small text-muted">
-        <span>
-          Showing {formatCount(rows.length)} of {formatCount(total)} tasks
+        <span data-testid="executions-shown" className="tabular-nums">
+          {formatCount(rows.length)} of {formatCount(total)}
         </span>
         {/* The slot is always there, so the button appearing never moves the table */}
         {newCount > 0 && (

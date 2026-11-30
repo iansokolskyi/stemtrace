@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react'
 import type { Anomaly } from '@/api/anomalies'
 import { AnomalyActions } from '@/components/anomalies/AnomalyActions'
+import { AnomalyFacts } from '@/components/anomalies/AnomalyFacts'
 import { AnomalyFlag } from '@/components/anomalies/AnomalyFlag'
-import { explain, kindHeading, sinceText } from '@/components/anomalies/anomalies'
+import { explain, kindHeading, sinceAge, sinceTitle } from '@/components/anomalies/anomalies'
 import { Icon } from '@/components/Icon'
 import { TaskName } from '@/components/TaskName'
 import { ALL_ANOMALIES_ID, anomalyEntryId } from './anomalyId'
@@ -35,7 +36,7 @@ export function AnomalyBody({ id, data }: { id: string; data: PanelData }): Reac
       return (
         <p className="m-0 flex items-center gap-2 pt-4 text-small text-muted">
           <Icon name="check" size={16} />
-          All clear.
+          No anomalies
         </p>
       )
     }
@@ -60,9 +61,7 @@ export function AnomalyBody({ id, data }: { id: string; data: PanelData }): Reac
                     <span className="text-small font-medium">Fleet</span>
                   )}
                 </button>
-                <p className="m-0 text-small text-muted [overflow-wrap:anywhere]">
-                  {explain(anomaly)}
-                </p>
+                <AnomalyFacts anomaly={anomaly} />
               </div>
             </li>
           ))}
@@ -88,7 +87,13 @@ export function AnomalyBody({ id, data }: { id: string; data: PanelData }): Reac
             <h3 className="m-0 mb-0.5 text-body font-medium">{kindHeading(anomaly)}</h3>
             <p className="m-0 mb-2 text-body [overflow-wrap:anywhere]">
               {explain(anomaly)}{' '}
-              <span className="text-muted">Since {sinceText(anomaly.since)}.</span>
+              <span
+                data-testid="anomaly-age"
+                title={sinceTitle(anomaly.since)}
+                className="text-muted"
+              >
+                {sinceAge(anomaly.since)}
+              </span>
             </p>
             <AnomalyActions anomaly={anomaly} from="list" />
           </div>

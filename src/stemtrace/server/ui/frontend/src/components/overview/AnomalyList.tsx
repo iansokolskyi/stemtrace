@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
 import type { Anomaly } from '@/api/anomalies'
+import { AnomalyFacts } from '@/components/anomalies/AnomalyFacts'
 import { AnomalyFlag } from '@/components/anomalies/AnomalyFlag'
-import { explain, sinceText } from '@/components/anomalies/anomalies'
+import { sinceAge, sinceTitle } from '@/components/anomalies/anomalies'
 import { TaskName } from '@/components/TaskName'
 import { ALL_ANOMALIES_ID, anomalyEntryId } from '@/components/triage/anomalyId'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
@@ -45,11 +46,15 @@ export function AnomalyList({ anomalies }: { anomalies: OverviewAnomalies }): Re
                   <span className="text-small font-medium">Fleet</span>
                 )}
               </button>
-              <p className="mt-0.5 mb-0 text-small text-muted [overflow-wrap:anywhere]">
-                {explain(anomaly)}
-              </p>
-              <p className="mt-0.5 mb-0 text-small text-muted">since {sinceText(anomaly.since)}</p>
+              <AnomalyFacts anomaly={anomaly} />
             </div>
+            <span
+              data-testid="anomaly-age"
+              title={sinceTitle(anomaly.since)}
+              className="flex-none text-small text-muted"
+            >
+              {sinceAge(anomaly.since)}
+            </span>
           </li>
         ))}
       </ul>

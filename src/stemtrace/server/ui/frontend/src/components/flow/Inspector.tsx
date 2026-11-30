@@ -3,12 +3,13 @@ import { type ReactElement, type ReactNode, useEffect, useState } from 'react'
 import type { GraphNode, TaskDetailResponse, TaskNode } from '@/api/client'
 import { Icon } from '@/components/Icon'
 import { StatusChip } from '@/components/StatusChip'
+import { Tag, Tags } from '@/components/Tag'
 import { TaskName } from '@/components/TaskName'
 import { useCarriedRange } from '@/hooks/useCarriedRange'
 import type { ViewState } from '@/hooks/useViewState'
 import { sortEventsChronologically } from '@/utils/events'
 import { formatSpan } from '@/utils/format'
-import { type FlowLayout, lastNameSegment, notRunText, type PlacedContainer } from './layoutFlow'
+import { type FlowLayout, lastNameSegment, notRunParts, type PlacedContainer } from './layoutFlow'
 
 const BUTTON =
   'inline-flex h-[30px] max-w-full items-center justify-center gap-1.5 rounded-[3px] px-3 text-small font-medium whitespace-nowrap'
@@ -210,13 +211,15 @@ function ContainerInspector({
 }: ContainerInspectorProps): ReactElement {
   const callback = box?.callbackId ? nodes[box.callbackId] : undefined
   const notRun = layout.notRun.find((entry) => entry.chordId === node.task_id)
-  const parts = box
-    ? [
-        `${box.succeeded} succeeded`,
-        box.failed > 0 && `${box.failed} failed`,
-        box.other > 0 && `${box.other} not done`,
-      ].filter(Boolean)
-    : []
+  const notRunWhy =
+    !callback && (notRun ?? node.not_run_reason)
+      ? (notRun ??
+        notRunParts(
+          node.not_run_reason ?? 'header_failed',
+          box?.failed ?? 0,
+          box?.memberCount ?? 0,
+        ))
+      : null
   return (
     <>
       <Header title={node.node_type === 'CHORD' ? 'Chord' : 'Group'} state={node.state} />
@@ -225,7 +228,15 @@ function ContainerInspector({
           rows={[
             box && {
               label: 'Members',
-              value: `${box.memberCount} ${box.memberCount === 1 ? 'task' : 'tasks'}: ${parts.join(', ')}`,
+              value: (
+                <Tags testId="inspector-members">
+                  <Tag>
+                    {box.memberCount} {box.memberCount === 1 ? 'task' : 'tasks'}
+                  </Tag>
+                  {box.failed > 0 && <Tag tone="loud">{box.failed} failed</Tag>}
+                  {box.other > 0 && <Tag>{box.other} not done</Tag>}
+                </Tags>
+              ),
             },
             callback && {
               label: 'Callback',
@@ -236,21 +247,16 @@ function ContainerInspector({
                 </span>
               ),
             },
-            !callback &&
-              (notRun ?? node.not_run_reason) && {
-                label: 'Callback',
-                value: (
-                  <span className="text-muted">
-                    Not run:{' '}
-                    {notRun?.text ??
-                      notRunText(
-                        node.not_run_reason ?? 'header_failed',
-                        box?.failed ?? 0,
-                        box?.memberCount ?? 0,
-                      )}
-                  </span>
-                ),
-              },
+            notRunWhy && {
+              label: 'Callback',
+              value: (
+                <Tags testId="inspector-not-run">
+                  <Tag>Not run</Tag>
+                  <Tag>{notRunWhy.word}</Tag>
+                  {notRunWhy.detail && <span className="text-muted">{notRunWhy.detail}</span>}
+                </Tags>
+              ),
+            },
             node.duration_ms != null && { label: 'Duration', value: formatSpan(node.duration_ms) },
           ]}
         />
@@ -260,7 +266,13 @@ function ContainerInspector({
             onClick={() => onToggleExpanded(node.task_id)}
             className={`${BUTTON} bg-raised text-ink hover:bg-press`}
           >
-            {box.expanded ? 'Collapse members' : `Expand all ${box.memberCount} members`}
+            {box.expanded ? (
+              'Collapse'
+            ) : (
+              <>
+                Expand <span className="text-muted">{box.memberCount}</span>
+              </>
+            )}
           </button>
         )}
       </div>

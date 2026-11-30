@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { clsx } from 'clsx'
 import type { ReactElement } from 'react'
+import { Tag } from '@/components/Tag'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
 import { poolUsage } from '@/components/workers/slots'
 import { WorkerStatus } from '@/components/workers/WorkerStatus'
@@ -42,7 +43,7 @@ export function WorkerStrip({
       ) : hosts === undefined ? (
         <p className="m-0 px-4 pt-2 pb-4 text-small text-muted">Loading workers…</p>
       ) : hosts.length === 0 ? (
-        <p className="m-0 px-4 pt-2 pb-4 text-small text-muted">No workers registered.</p>
+        <p className="m-0 px-4 pt-2 pb-4 text-small text-muted">No workers</p>
       ) : (
         <div
           data-testid="worker-strip"
@@ -50,7 +51,8 @@ export function WorkerStrip({
         >
           {(hosts ?? []).map(({ hostname, processes, leading }) => {
             const offline = leading.status === 'offline'
-            const { line, counted, fill } = poolUsage(leading)
+            const { show, pool, usage, counted, fill } = poolUsage(leading)
+            const taskCount = registeredTasks(processes).length
             return (
               <button
                 key={hostname}
@@ -66,14 +68,27 @@ export function WorkerStrip({
                 </span>
                 <WorkerStatus status={leading.status} />
                 {!counted && (
-                  <span className={clsx('text-small', offline ? 'text-ink' : 'text-muted')}>
-                    {registeredTasks(processes).length} registered tasks, seen{' '}
-                    {formatAgo(leading.last_seen)}
+                  <span
+                    data-testid="seen-line"
+                    className={clsx(
+                      'flex items-center gap-1.5 text-small',
+                      offline ? 'text-ink' : 'text-muted',
+                    )}
+                  >
+                    {taskCount > 0 && (
+                      <Tag>{taskCount === 1 ? '1 task' : `${taskCount} tasks`}</Tag>
+                    )}
+                    <span title="Last seen">{formatAgo(leading.last_seen)}</span>
                   </span>
                 )}
-                {line && (
-                  <span data-testid="pool-line" className="text-small text-muted">
-                    {line}
+                {show && (pool || usage) && (
+                  <span
+                    data-testid="pool-line"
+                    className="flex items-center gap-1.5 text-small text-muted"
+                  >
+                    {pool && <Tag>{pool}</Tag>}
+                    {pool && usage && ' '}
+                    {usage && <span className="tabular-nums">{usage}</span>}
                   </span>
                 )}
                 {fill !== null && (

@@ -1,9 +1,10 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { PercentileKpi, RunSort } from '@/api/client'
+import { Fact, Tag } from '@/components/Tag'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
 import { encodeScope, type RunsScope } from '@/components/triage/runsScope'
 import { formatCount, formatSpan } from '@/utils/format'
-import { baselineNote, gradeOf, P95_MIN_RISE_MS, P95_MIN_SAMPLES } from './model'
+import { baselineHint, baselineNote, gradeOf, P95_MIN_RISE_MS, P95_MIN_SAMPLES } from './model'
 import { Sparkline } from './Sparkline'
 import { TILE, TileFace } from './TileFace'
 
@@ -15,8 +16,6 @@ interface PercentileTileProps {
   panelLabel: string
   /** `warn` and `bad` ratios of a rise over the window before. */
   thresholds: readonly [number, number]
-  /** What the note says when no run gave a sample. */
-  emptyNote: string
   kpi: PercentileKpi | undefined
   /** The p95 per bucket, when the series has it. */
   series: readonly (number | null)[] | undefined
@@ -33,7 +32,6 @@ export function PercentileTile({
   sort,
   panelLabel,
   thresholds,
-  emptyNote,
   kpi,
   series,
   within,
@@ -44,11 +42,11 @@ export function PercentileTile({
 
   let value = ''
   let note = ''
-  let sub = ''
+  let noteHint: string | undefined
+  let sub: ReactNode = null
   let grade: ReturnType<typeof gradeOf> = 'ok'
   if (kpi && kpi.value === null) {
     value = 'No data'
-    note = emptyNote
   } else if (kpi?.value != null) {
     value = formatSpan(kpi.value)
     const comparable =
@@ -64,10 +62,15 @@ export function PercentileTile({
       if (real) {
         grade = gradeOf(kpi.value, kpi.baseline, warn, bad)
         note = baselineNote(grade, kpi.value, kpi.baseline)
+        noteHint = baselineHint(grade, kpi.value, kpi.baseline)
       }
-      sub = `earlier: ${formatSpan(kpi.baseline)}`
-    } else {
-      sub = `from ${formatCount(kpi.samples)} ${kpi.samples === 1 ? 'run' : 'runs'}`
+      sub = <Fact label="Earlier">{formatSpan(kpi.baseline)}</Fact>
+    } else if (kpi.samples > 0) {
+      sub = (
+        <Tag title="The runs this p95 comes from">
+          {formatCount(kpi.samples)} {kpi.samples === 1 ? 'run' : 'runs'}
+        </Tag>
+      )
     }
   }
 
@@ -83,6 +86,7 @@ export function PercentileTile({
         value={value}
         grade={grade}
         note={note}
+        noteHint={noteHint}
         noteIcon="up"
         sub={sub}
         spark={series ? <Sparkline values={series} height={26} grade={grade} /> : undefined}

@@ -3,8 +3,8 @@ import type { ReactElement, ReactNode } from 'react'
 
 interface PageHeaderProps {
   title: ReactNode
-  /** Muted line beside the title on wide screens, under it on narrow ones. */
-  summary?: ReactNode
+  /** Tags beside the title on wide screens, under it on narrow ones. */
+  tags?: ReactNode
   /** Between the title and the summary, such as a status chip. */
   status?: ReactNode
   /** Pushed to the end of the row, such as buttons. */
@@ -18,10 +18,10 @@ interface PageHeaderProps {
   testId?: string
 }
 
-/** The title block of every page: 22 px / 600 title with its summary inline. */
+/** The title block of every page: 22 px / 600 title with its status and tags inline. */
 export function PageHeader({
   title,
-  summary,
+  tags,
   status,
   actions,
   eyebrow,
@@ -53,9 +53,7 @@ export function PageHeader({
     <header data-testid={testId} className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
       {heading}
       {status}
-      {summary !== undefined && (
-        <p className="m-0 min-h-5 text-small text-muted max-sm:basis-full">{summary}</p>
-      )}
+      {tags !== undefined && <div className="max-sm:basis-full">{tags}</div>}
       {actions !== undefined && <span className="grow" />}
       {actions}
     </header>

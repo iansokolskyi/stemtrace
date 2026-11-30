@@ -141,8 +141,8 @@ test.describe('Time range control', () => {
     await answerByWindow(page)
     const lists = recordTaskLists(page)
     await page.goto('/executions')
-    const subtitle = page.getByRole('heading', { level: 1 }).locator('xpath=following-sibling::p')
-    await expect(subtitle).toHaveText('3 runs in the last 6h')
+    const subtitle = page.getByTestId('executions-shown')
+    await expect(subtitle).toHaveText('3 of 3')
     expect(lists).toEqual([{ ...LIST, within: '6h' }])
 
     await segment(page, '1h').click()
@@ -158,7 +158,7 @@ test.describe('Time range control', () => {
     // 6h is cached from the first load: what shows is its answer, with no param in the URL
     await segment(page, '6h').click()
     await expect.poll(() => search(page)).toEqual({})
-    await expect(subtitle).toHaveText('3 runs in the last 6h')
+    await expect(subtitle).toHaveText('3 of 3')
     expect(await pressed(page)).toEqual([false, true, false])
   })
 
@@ -166,22 +166,22 @@ test.describe('Time range control', () => {
     await setupMockApi(page, { useDefaults: false })
     await answerByWindow(page)
     await page.goto('/executions')
-    const subtitle = page.getByRole('heading', { level: 1 }).locator('xpath=following-sibling::p')
-    await expect(subtitle).toHaveText('3 runs in the last 6h')
+    const subtitle = page.getByTestId('executions-shown')
+    await expect(subtitle).toHaveText('3 of 3')
     await segment(page, '1h').click()
-    await expect(subtitle).toHaveText('1 run in the last hour')
+    await expect(subtitle).toHaveText('1 of 1')
     await segment(page, 'All').click()
-    await expect(subtitle).toHaveText('5 runs')
+    await expect(subtitle).toHaveText('5 of 5')
     expect(search(page)).toEqual({ range: 'all' })
 
     await page.goBack()
     await expect.poll(() => search(page)).toEqual({ range: '1h' })
-    await expect(subtitle).toHaveText('1 run in the last hour')
+    await expect(subtitle).toHaveText('1 of 1')
     expect(await pressed(page)).toEqual([true, false, false])
 
     await page.goBack()
     await expect.poll(() => search(page)).toEqual({})
-    await expect(subtitle).toHaveText('3 runs in the last 6h')
+    await expect(subtitle).toHaveText('3 of 3')
     expect(await pressed(page)).toEqual([false, true, false])
   })
 
@@ -281,8 +281,8 @@ test.describe('Dates and range', () => {
     await answerByWindow(page)
     const lists = recordTaskLists(page)
     await page.goto('/executions?range=1h')
-    const subtitle = page.getByRole('heading', { level: 1 }).locator('xpath=following-sibling::p')
-    await expect(subtitle).toHaveText('1 run in the last hour')
+    const subtitle = page.getByTestId('executions-shown')
+    await expect(subtitle).toHaveText('1 of 1')
     await page.getByRole('button', { name: 'Filter', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Time range', exact: true }).click()
     await page.getByRole('dialog').getByLabel('From').focus()
@@ -297,13 +297,13 @@ test.describe('Dates and range', () => {
     await expect
       .poll(() => lists.at(-1))
       .toEqual({ ...LIST, from_date: '2025-10-01', to_date: '2025-10-07' })
-    await expect(subtitle).toHaveText('2 runs')
+    await expect(subtitle).toHaveText('2 of 2')
     expect(await pressed(page)).toEqual([false, false, false])
 
     // Back is the range again; its answer may come from the cache, so read the page, not the wire
     await page.goBack()
     await expect.poll(() => search(page)).toEqual({ range: '1h' })
-    await expect(subtitle).toHaveText('1 run in the last hour')
+    await expect(subtitle).toHaveText('1 of 1')
     expect(await pressed(page)).toEqual([true, false, false])
   })
 
@@ -448,47 +448,48 @@ test.describe('Time range only where the page has one', () => {
 
 test.describe('Executions header', () => {
   const heading = (page: Page) => page.getByRole('heading', { level: 1 })
-  const subtitle = (page: Page) => heading(page).locator('xpath=following-sibling::p')
+  // The header is the title and controls: no count, no window sentence (R2)
+  const header = (page: Page) => heading(page).locator('xpath=..')
 
   test('the title is Executions', async ({ page }) => {
     await openExecutions(page, '/executions')
     await expect(heading(page)).toHaveText('Executions')
   })
 
-  const cases = [
-    { path: '', text: '2,000 runs in the last 6h' },
-    { path: '?range=6h', text: '2,000 runs in the last 6h' },
-    { path: '?range=1h', text: '2,000 runs in the last hour' },
-    { path: '?range=all', text: '2,000 runs' },
-    { path: '?from_date=2026-10-01', text: '2,000 runs' },
-    { path: '?range=1h&to_date=2026-10-01', text: '2,000 runs' },
+  const paths = [
+    '',
+    '?range=6h',
+    '?range=1h',
+    '?range=all',
+    '?from_date=2026-10-01',
+    '?range=1h&to_date=2026-10-01',
   ]
-  for (const { path, text } of cases) {
-    test(`the subtitle for ${path || 'no params'} is "${text}"`, async ({ page }) => {
+  for (const path of paths) {
+    test(`the header for ${path || 'no params'} holds the title only`, async ({ page }) => {
       await openExecutions(page, `/executions${path}`, 2000)
-      await expect(subtitle(page)).toHaveText(text)
+      await expect(header(page)).toHaveText('Executions')
     })
   }
 
-  test('the timeline view says the same', async ({ page }) => {
+  test('the timeline view has the same header', async ({ page }) => {
     await openExecutions(page, '/executions?view=timeline&range=1h', 2000)
-    await expect(subtitle(page)).toHaveText('2,000 runs in the last hour')
+    await expect(header(page)).toHaveText('Executions')
   })
 
-  test('the count is the API total after filtering, and follows the range switch', async ({
+  test('the table counts the loaded rows of the API total, and follows the range switch', async ({
     page,
   }) => {
     const { api } = await openExecutions(page, '/executions', 3)
     api.addTask({ ...createSuccessTask('other.thing'), last_updated: '2026-10-17T11:00:00Z' })
     await page.goto('/executions?name=app.jobs&range=1h')
-    await expect(subtitle(page)).toHaveText('3 runs in the last hour')
+    await expect(page.getByTestId('executions-shown')).toHaveText('3 of 3')
     await segment(page, 'All').click()
-    await expect(subtitle(page)).toHaveText('3 runs')
+    await expect(page.getByTestId('executions-shown')).toHaveText('3 of 3')
   })
 
-  test('one run is "1 run"', async ({ page }) => {
-    await openExecutions(page, '/executions', 1)
-    await expect(subtitle(page)).toHaveText('1 run in the last 6h')
+  test('a large total is shown with separators beside the loaded rows', async ({ page }) => {
+    await openExecutions(page, '/executions', 2000)
+    await expect(page.getByTestId('executions-shown')).toHaveText('200 of 2,000')
   })
 })
 

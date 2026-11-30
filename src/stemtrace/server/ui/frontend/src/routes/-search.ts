@@ -9,7 +9,10 @@ export type Range = '1h' | '6h' | 'all'
 export const DEFAULT_RANGE: Range = '6h'
 
 /** How a window reads after "in": `the last 6h`. All has none. */
-export const WINDOW_WORDS: Record<string, string> = { '1h': 'the last hour', '6h': 'the last 6h' }
+export const WINDOW_WORDS: Record<string, string> = {
+  '1h': 'the last hour',
+  '6h': 'the last 6 hours',
+}
 
 /** Search params of the Executions page: its filters (see `ExecutionFilters`), the view and the range. */
 export interface ExecutionsSearch extends ExecutionFilters {

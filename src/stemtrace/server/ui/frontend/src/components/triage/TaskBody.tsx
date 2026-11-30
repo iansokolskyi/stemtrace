@@ -22,11 +22,7 @@ export function TaskBody({ id }: { id: string }): ReactElement {
   const state = useViewState(query, `tasks/${id}`, 'task')
   if (state.phase === 'error') {
     if (isNotFound(state.error)) {
-      return (
-        <p className="m-0 pt-4 text-small text-muted">
-          This task is no longer stored. It may have left the retention window.
-        </p>
-      )
+      return <p className="m-0 pt-4 text-small text-muted">This task is no longer stored.</p>
     }
     return <LoadFailure what="the task" view={state} />
   }

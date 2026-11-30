@@ -47,9 +47,7 @@ test.describe('Breadcrumb on a task page', () => {
   }) => {
     await setupMockApi(page, { useDefaults: false })
     await page.goto('/tasks/0123456789abcdef')
-    await expect(
-      page.getByText('This task is no longer stored. It may have left the retention window.'),
-    ).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('This task is no longer stored.')).toBeVisible({ timeout: 15_000 })
     await expect(crumbs(page).getByRole('link')).toHaveText(['Executions'])
     await expect(crumbs(page).locator('span[aria-current="page"]')).toHaveText('01234567')
   })

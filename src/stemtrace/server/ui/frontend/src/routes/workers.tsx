@@ -24,14 +24,10 @@ function WorkersPage() {
   const view = useViewState(query, 'workers')
   const { data } = query
   const hosts = hostsOf(data?.workers ?? [])
-  const online = hosts.filter((host) => host.leading.status === 'online').length
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Workers"
-        summary={hosts.length > 0 && `${online} of ${hosts.length} online`}
-      />
+      <PageHeader title="Workers" />
 
       <PageStale views={[view]} className="" />
 
@@ -41,10 +37,8 @@ function WorkersPage() {
         <LoadFailure what="workers" view={view} />
       ) : hosts.length === 0 ? (
         <div className="rounded-lg bg-surface px-4 py-10 text-center text-small text-muted">
-          <p className="m-0">No workers registered</p>
-          <p className="m-0 mt-1">
-            Start a Celery worker with stemtrace initialized to see it here.
-          </p>
+          <p className="m-0">No workers</p>
+          <p className="m-0 mt-1">Start a worker with stemtrace initialized.</p>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg bg-surface">

@@ -486,7 +486,9 @@ test.describe('Live updates under the cursor', () => {
       )
       .toBe(true)
     await expect(page.getByRole('button', { name: /new$/ })).toHaveCount(0)
-    await expect(page.getByText(/Showing 450 of 450 tasks/)).toBeVisible()
+    await expect(
+      page.getByTestId('executions-shown').filter({ hasText: /^450 of 450$/ }),
+    ).toBeVisible()
   })
 
   // The server re-sorts by last_updated on every refetch, so an event moves a task to the top and
@@ -527,7 +529,9 @@ test.describe('Live updates under the cursor', () => {
         await expect(rows(page)).toHaveCount(6)
         await expect(names(page)).toHaveText(before)
         await expect(rows(page).nth(position).locator('[data-state="FAILURE"]')).toBeVisible()
-        await expect(page.getByText(/Showing 6 of /)).toBeVisible()
+        await expect(
+          page.getByTestId('executions-shown').filter({ hasText: /^6 of / }),
+        ).toBeVisible()
       })
     }
   }
@@ -541,7 +545,9 @@ test.describe('Live updates under the cursor', () => {
       const socket = await liveSocket(page)
       await page.goto('/executions')
       await expect(page.getByText('Live', { exact: true })).toBeVisible()
-      await expect(page.getByText(/Showing 200 of 250 tasks/)).toBeVisible()
+      await expect(
+        page.getByTestId('executions-shown').filter({ hasText: /^200 of 250$/ }),
+      ).toBeVisible()
 
       await rows(page).first().hover()
       const added = Array.from({ length: arrivals }, (_, i) => arrival(`app.jobs.fresh_${i}`, i))
@@ -551,7 +557,11 @@ test.describe('Live updates under the cursor', () => {
       await expect(newButton(page, arrivals)).toBeVisible()
       // Nothing was appended at the bottom as an "older page"; the first row is still the first
       await expect(names(page).first()).toHaveText('task_0000')
-      await expect(page.getByText(new RegExp(`of ${250 + arrivals} tasks`))).toBeVisible()
+      await expect(
+        page
+          .getByTestId('executions-shown')
+          .filter({ hasText: new RegExp(`of ${250 + arrivals}$`) }),
+      ).toBeVisible()
       await expect(page.getByText('fresh_0', { exact: true })).toHaveCount(0)
 
       await applyNew(page, arrivals)
@@ -576,14 +586,18 @@ test.describe('Live updates under the cursor', () => {
         { timeout: 20000 },
       )
       .toBe(true)
-    await expect(page.getByText(/Showing 250 of 250 tasks/)).toBeVisible()
+    await expect(
+      page.getByTestId('executions-shown').filter({ hasText: /^250 of 250$/ }),
+    ).toBeVisible()
 
     const added = arrival('app.jobs.fresh_0', 0)
     api.addTask(added)
     send(socket(), added)
 
     await expect(newButton(page, 1)).toBeVisible()
-    await expect(page.getByText(/Showing 250 of 251 tasks/)).toBeVisible()
+    await expect(
+      page.getByTestId('executions-shown').filter({ hasText: /^250 of 251$/ }),
+    ).toBeVisible()
     await expect(page.getByText('task_0249', { exact: true })).toBeVisible()
   })
 
@@ -721,7 +735,9 @@ test.describe('Live updates under the cursor', () => {
     const socket = await liveSocket(page)
     await page.goto('/executions')
     await expect(page.getByText('Live', { exact: true })).toBeVisible()
-    await expect(page.getByText(/Showing 200 of 250 tasks/)).toBeVisible()
+    await expect(
+      page.getByTestId('executions-shown').filter({ hasText: /^200 of 250$/ }),
+    ).toBeVisible()
 
     const target = rows(page).nth(3)
     await target.hover()
@@ -737,7 +753,9 @@ test.describe('Live updates under the cursor', () => {
     await expect(newButton(page, 3)).toBeVisible()
 
     // All 200 slots are kept (nothing slid up), and the pointer is over the same task
-    await expect(page.getByText(/Showing 200 of 253 tasks/)).toBeVisible()
+    await expect(
+      page.getByTestId('executions-shown').filter({ hasText: /^200 of 253$/ }),
+    ).toBeVisible()
     expect(await target.boundingBox()).toEqual(box)
     expect(await hrefAt(page, x, y)).toBe(hovered)
 
@@ -747,7 +765,9 @@ test.describe('Live updates under the cursor', () => {
       el.scrollTop = el.scrollHeight
     })
     // (the next page is loading by now; the rows it brings back are current in the same slots)
-    await expect(page.getByText(/Showing 253 of 253 tasks|Showing 250 of 253 tasks/)).toBeVisible()
+    await expect(
+      page.getByTestId('executions-shown').filter({ hasText: /^(253 of 253|250 of 253)$/ }),
+    ).toBeVisible()
     await expect(departed(page)).toHaveCount(0)
   })
 
@@ -792,10 +812,10 @@ test.describe('Live updates under the cursor', () => {
     page.off('requestfailed', ended)
   }
 
-  /** How many rows the table says it has loaded ("Showing N of M tasks"). */
+  /** How many rows the table says it has loaded ("N of M"). */
   async function loadedRows(page: Page): Promise<number> {
-    const text = (await page.getByText(/^Showing \d+ of /).textContent()) ?? ''
-    return Number(/Showing (\d+)/.exec(text)?.[1] ?? 0)
+    const text = (await page.getByTestId('executions-shown').textContent()) ?? ''
+    return Number(/^(\d+) of/.exec(text)?.[1] ?? 0)
   }
 
   /** The task under a point just below the sticky header: the row at the viewport top. */

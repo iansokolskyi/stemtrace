@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import { endsOpen } from '@/components/overview/model'
+import { Tag } from '@/components/Tag'
 import { formatCount, formatPercent } from '@/utils/format'
 import { useEntryView } from './PanelContext'
 import { BUTTON_QUIET, Figures, type PanelData, rangeOf, Section } from './PanelParts'
@@ -100,14 +101,17 @@ export function RunsBody({ id, data }: RunsBodyProps): ReactElement {
           </fieldset>
         )}
         {chartFailed && (
-          <p data-testid="chart-unavailable" className="mb-2 text-small text-muted">
-            The chart is unavailable, so this list has no upper time limit.
-          </p>
+          <div data-testid="chart-unavailable" className="mb-2">
+            <Tag title="This list has no upper time limit">Chart unavailable</Tag>
+          </div>
         )}
         {scope.sort && (
-          <p data-testid="runs-order" className="mb-2 text-small text-muted">
-            {scope.sort === 'runtime' ? 'Slowest runtime first' : 'Longest queue wait first'}. Runs
-            the tile does not count come last.
+          <p
+            data-testid="runs-order"
+            title="Runs the tile does not count come last"
+            className="mb-2 text-small text-muted"
+          >
+            {scope.sort === 'runtime' ? 'Slowest first' : 'Longest wait first'}
           </p>
         )}
         <RunRows filters={filters} enabled={!waiting} />

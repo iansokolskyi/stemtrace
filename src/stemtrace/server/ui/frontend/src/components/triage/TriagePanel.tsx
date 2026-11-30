@@ -29,10 +29,7 @@ function useEntryText(entry: PanelEntry, panelData: PanelData): { title: string;
       const scope = decodeScope(entry.id)
       if (!scope) return { title: 'Runs' }
       if (scope.kind === 'name') return { title: scopeTitle(scope), sub: scope.name }
-      return {
-        title: scopeTitle(scope),
-        sub: scope.kind === 'kpi' ? undefined : 'Selected span, UTC',
-      }
+      return { title: scopeTitle(scope) }
     }
     case 'exception':
       return { title: exceptionOfId(entry.id) ?? 'No exception class' }
@@ -257,7 +254,7 @@ export function TriagePanel({ data }: { data: PanelData }): ReactElement | null 
           <div className="text-small text-muted [overflow-wrap:anywhere]">{topText.sub}</div>
         )}
         <EntryIndex.Provider value={stack.length - 1}>
-          <Body key={`${stack.length - 1}|${openerKey(top)}`} entry={top} data={data} />
+          <Body key={`${stack.length - 1}:${openerKey(top)}`} entry={top} data={data} />
         </EntryIndex.Provider>
       </div>
     </aside>,

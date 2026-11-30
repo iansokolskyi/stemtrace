@@ -29,18 +29,28 @@ export function flowRowTitle(graph: GraphNode): string {
   return containerTitle(graph.node_type, count, graph.flow?.member_name ?? null)
 }
 
+/** One fact about a flow, drawn as a tag: `50 tasks`, `3 failed` or `Callback not run`. */
+export interface FlowTag {
+  text: string
+  /** A failure needs a look; the other facts stay quiet. */
+  loud: boolean
+}
+
 /**
- * The summary line of a flow row: "50 tasks, 1 failed, chord callback not run". A part that is
- * zero is left out; with no summary from the server the line is empty.
+ * The tags of a flow: its task count, how many failed and whether a chord callback did not run.
+ * Each renders only when true; with no summary from the server there are none.
  */
-export function flowSummary(flow: GraphNode['flow']): string {
-  if (!flow) return ''
+export function flowTags(flow: GraphNode['flow']): FlowTag[] {
+  if (!flow) return []
   const failed = (flow.state_counts.FAILURE ?? 0) + (flow.state_counts.REJECTED ?? 0)
-  const parts: string[] = []
+  const tags: FlowTag[] = []
   if (flow.task_count > 0) {
-    parts.push(`${flow.task_count} ${flow.task_count === 1 ? 'task' : 'tasks'}`)
+    tags.push({
+      text: `${flow.task_count} ${flow.task_count === 1 ? 'task' : 'tasks'}`,
+      loud: false,
+    })
   }
-  if (failed > 0) parts.push(`${failed} failed`)
-  if (flow.not_run_count > 0) parts.push('chord callback not run')
-  return parts.join(', ')
+  if (failed > 0) tags.push({ text: `${failed} failed`, loud: true })
+  if (flow.not_run_count > 0) tags.push({ text: 'Callback not run', loud: false })
+  return tags
 }

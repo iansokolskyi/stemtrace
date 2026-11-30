@@ -17,7 +17,8 @@ interface Chip {
   key: ChipKey
   /** The filter's name on the chip; "Task" is the exact task name. */
   label: string
-  value: string
+  /** One element each (a state, a date): the chip never joins them into a sentence. */
+  values: string[]
   field: FilterField
   exact?: boolean
 }
@@ -38,35 +39,40 @@ const FIELD_CHIPS = [
   { key: 'tag', label: 'Tag' },
 ] as const
 
-/** What the time chip says: both dates, one date, or "From"/"Until" for an open end. */
-function timeValue(filters: ExecutionFilters): string | undefined {
+/** The time chip's values: `From` and `Until` dates, or one date when both are the same day. */
+function timeValues(filters: ExecutionFilters): string[] {
   const from = day(filters.from_date)
   const to = day(filters.to_date)
-  if (from && to) return from === to ? from : `${from} - ${to}`
-  if (from) return `From ${from}`
-  return to ? `Until ${to}` : undefined
+  if (from && to) return from === to ? [from] : [`From ${from}`, `Until ${to}`]
+  if (from) return [`From ${from}`]
+  return to ? [`Until ${to}`] : []
 }
 
 /** The chips for the filters that are set, in a fixed order. */
 function chipsOf(filters: ExecutionFilters): Chip[] {
   const chips: Chip[] = []
   if (filters.state) {
-    const value = filters.state.split(',').map(stateWord).join(', ')
-    chips.push({ key: 'state', label: 'State', value, field: 'state' })
+    const values = filters.state.split(',').map(stateWord)
+    chips.push({ key: 'state', label: 'State', values, field: 'state' })
   }
   if (filters.name) {
-    chips.push({ key: 'name', label: 'Name', value: filters.name, field: 'name' })
+    chips.push({ key: 'name', label: 'Name', values: [filters.name], field: 'name' })
   }
   if (filters.name_exact) {
-    const value = filters.name_exact
-    chips.push({ key: 'name_exact', label: 'Task', value, field: 'name', exact: true })
+    chips.push({
+      key: 'name_exact',
+      label: 'Task',
+      values: [filters.name_exact],
+      field: 'name',
+      exact: true,
+    })
   }
   for (const { key, label } of FIELD_CHIPS) {
     const value = filters[key]
-    if (value) chips.push({ key, label, value, field: key })
+    if (value) chips.push({ key, label, values: [value], field: key })
   }
-  const time = timeValue(filters)
-  if (time) chips.push({ key: 'time', label: 'Time', value: time, field: 'time' })
+  const time = timeValues(filters)
+  if (time.length > 0) chips.push({ key: 'time', label: 'Time', values: time, field: 'time' })
   return chips
 }
 
@@ -238,9 +244,13 @@ export function FilterChips({
             className="flex h-full min-w-0 items-center gap-1.5 rounded-[3px] pr-1 pl-2.5 hover:bg-hover"
           >
             <span className="flex-none text-muted">{chip.label}</span>
-            <b className="min-w-0 truncate font-medium" title={chip.value}>
-              {chip.value}
-            </b>
+            <span className="flex min-w-0 items-center [&>*+*]:ml-1.5 [&>*+*]:border-l [&>*+*]:border-rule-strong [&>*+*]:pl-1.5">
+              {chip.values.map((value) => (
+                <b key={value} className="min-w-0 truncate font-medium" title={value}>
+                  {value}
+                </b>
+              ))}
+            </span>
           </button>
           <button
             type="button"

@@ -125,7 +125,7 @@ test.describe('opening and closing', () => {
   test('the search button has an accessible name at 1280 and at 400 px', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await loadPage(page)
-    const label = searchButton(page).getByText('Search tasks, flows, workers')
+    const label = searchButton(page).getByText('Search', { exact: true })
     await expect(label).toBeVisible()
     await page.setViewportSize({ width: 400, height: 800 })
     await expect(searchButton(page)).toBeVisible()
@@ -191,7 +191,7 @@ test.describe('roles and keys', () => {
     await expect(options(page).filter({ hasText: 'celery@ingest-2' })).toContainText('Offline')
     await page.keyboard.press('Control+a')
     await page.keyboard.type('purge')
-    await expect(options(page).first()).toContainText('Not registered')
+    await expect(options(page).first()).toContainText('Unregistered')
   })
 })
 
@@ -540,7 +540,7 @@ test.describe('lookups and failures', () => {
 test.describe('events and names', () => {
   test('the search button is named by its visible text', async ({ page }) => {
     await loadPage(page)
-    await expect(page.getByRole('button', { name: 'Search tasks, flows, workers' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
   })
 
   test('a keydown without a key (browser autofill) does not throw', async ({ page }) => {

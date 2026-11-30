@@ -77,5 +77,5 @@ export function spanLabel(from: string, to: string): string {
 export function scopeTitle(scope: RunsScope): string {
   if (scope.kind === 'name') return scope.name?.split('.').pop() ?? 'Runs'
   if (scope.label) return scope.label
-  return scope.from && scope.to ? spanLabel(scope.from, scope.to) : 'Runs'
+  return scope.from && scope.to ? `${spanLabel(scope.from, scope.to)} UTC` : 'Runs'
 }

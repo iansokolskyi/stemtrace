@@ -25,9 +25,13 @@ export function PageStale({
             The server needs a valid API key.
           </p>
         ) : line.kind === 'gone' ? (
-          <p key={`gone-${line.what}`} role="status" className="m-0 text-small text-muted">
-            This {line.what} is no longer stored. Showing data from{' '}
-            {clock(new Date(line.since).toISOString())} UTC.
+          <p
+            key={`gone-${line.what}`}
+            role="status"
+            className="m-0 flex flex-wrap items-center gap-x-2 text-small text-muted"
+          >
+            <span>This {line.what} is no longer stored.</span>{' '}
+            <span>Data from {clock(new Date(line.since).toISOString())} UTC</span>
           </p>
         ) : (
           <p

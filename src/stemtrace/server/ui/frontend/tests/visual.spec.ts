@@ -793,7 +793,7 @@ for (const theme of ['light', 'dark'] as const) {
             timeout: 20_000,
           })
         } else if (state === 'empty') {
-          await expect(page.getByTestId('workers-tile')).toContainText('No workers registered')
+          await expect(page.getByTestId('workers-tile')).toContainText('No workers')
         } else {
           await expect(page.getByTestId('chart-bar')).toHaveCount(12)
           await failSummaryEndpoints(page)

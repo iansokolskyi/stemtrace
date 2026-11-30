@@ -87,7 +87,7 @@ test.describe('Overview states', () => {
       page.getByRole('alert').filter({ hasText: "Couldn't load the overview." }),
     ).toBeVisible()
     await expect(page.getByTestId('runs-chart')).toContainText("Couldn't load the runs.")
-    await expect(page.getByTestId('runs-chart')).not.toContainText('No runs in this window.')
+    await expect(page.getByTestId('runs-chart')).not.toContainText('No runs')
     await expect(page.getByTestId('runs-chart')).toContainText('The server answered 500.')
     // Only the tiles the overview feeds are affected: Workers and Anomalies keep their tiles
     await expect(page.getByTestId('workers-tile')).toBeVisible()
@@ -101,7 +101,7 @@ test.describe('Overview states', () => {
     await expect(page.getByRole('region', { name: 'Workers' })).toContainText(
       "Couldn't load the workers.",
     )
-    await expect(subtitle(page)).toHaveText('Last 6h')
+    await expect(subtitle(page)).toHaveCount(0)
     // Nothing loaded, so there is nothing stale to show
     await expect(staleLine(page)).toHaveCount(0)
 
@@ -235,12 +235,12 @@ test.describe('Overview states', () => {
     await expect(page.getByText("Couldn't load")).toHaveCount(0)
   })
 
-  test('401 on held data without form login shows one API-key line, no Retry, and no "All clear"', async ({
+  test('401 on held data without form login shows one API-key line, and no Retry', async ({
     page,
   }) => {
     await open(page, emptySummaryEndpoints, { clock: true })
     const wrong = page.getByRole('region', { name: 'What’s wrong' })
-    await expect(wrong).toContainText('All clear: no failures or anomalies in the last 6h.')
+    await expect(wrong).toContainText('No failures')
 
     await failSummaryEndpoints(page, { mode: 'unauthorized' })
     await advance(page, 45_000)
@@ -250,14 +250,14 @@ test.describe('Overview states', () => {
     await expect(line.getByRole('button')).toHaveCount(0)
     await expect(staleLine(page)).toHaveCount(0)
     await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(wrong).not.toContainText('All clear')
+    await expect(wrong).toContainText('No failures')
   })
 
   test('401 on held data with form login shows no line: the redirect handles it', async ({
     page,
   }) => {
     await open(page, emptySummaryEndpoints, { clock: true, loginPath: true })
-    await expect(page.getByRole('region', { name: 'What’s wrong' })).toContainText('All clear')
+    await expect(page.getByRole('region', { name: 'What’s wrong' })).toContainText('No failures')
 
     await failSummaryEndpoints(page, { mode: 'unauthorized' })
     await advance(page, 45_000)
@@ -270,19 +270,17 @@ test.describe('Overview states', () => {
   test('a server with no runs or workers says so plainly, not as an error', async ({ page }) => {
     await open(page, emptySummaryEndpoints)
 
-    await expect(page.getByTestId('runs-chart')).toContainText('No runs in this window.')
+    await expect(page.getByTestId('runs-chart')).toContainText('No runs')
     await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(page.getByRole('region', { name: 'What’s wrong' })).toContainText(
-      'All clear: no failures or anomalies in the last 6h.',
-    )
+    await expect(page.getByRole('region', { name: 'What’s wrong' })).toContainText('No failures')
     await expect(page.getByRole('table')).toHaveCount(0)
     const tile = page.getByTestId('workers-tile')
-    await expect(tile).toContainText('No workers registered')
+    await expect(tile).toContainText('No workers')
     await expect(tile).not.toContainText('All online')
     await expect(tile).not.toContainText('0/0')
     // The server sends 0.0 for no runs
     await expect(page.getByRole('button', { name: /^Failure rate/ })).toContainText('0%')
-    await expect(subtitle(page)).toHaveText('Last 6h, ending 12:00 UTC')
+    await expect(subtitle(page)).toHaveCount(0)
   })
 
   test('while requests are in flight, each part is neither an error nor empty', async ({
@@ -297,7 +295,7 @@ test.describe('Overview states', () => {
     )
 
     await expect(page.getByTestId('runs-chart')).toContainText('Loading runs…')
-    await expect(page.getByTestId('runs-chart')).not.toContainText('No runs in this window.')
+    await expect(page.getByTestId('runs-chart')).not.toContainText('No runs')
     await expect(page.getByRole('button', { name: 'Table', exact: true })).toHaveCount(0)
     await expect(page.getByRole('status', { name: 'Loading failures' })).toBeVisible()
     await expect(page.getByText('Loading task health…')).toBeVisible()
@@ -323,7 +321,7 @@ test.describe('Overview states', () => {
     }) => {
       await open(page, async () => {}, { clock: true })
       await expect(page.getByTestId('chart-bar')).toHaveCount(12)
-      await expect(page.getByRole('table', { name: 'Failures by exception' })).toBeVisible()
+      await expect(page.getByRole('table', { name: 'Failures' })).toBeVisible()
       await expect(page.getByRole('table', { name: 'Task health by group' })).toBeVisible()
       await expect(page.getByTestId('worker-strip')).toBeVisible()
       await expect(staleLine(page)).toHaveCount(0)
@@ -338,10 +336,10 @@ test.describe('Overview states', () => {
       await expect(page.getByRole('alert')).toHaveCount(0)
       await expect(page.getByText(/^Loading /)).toHaveCount(0)
       await expect(page.getByTestId('chart-bar')).toHaveCount(12)
-      await expect(page.getByRole('table', { name: 'Failures by exception' })).toBeVisible()
+      await expect(page.getByRole('table', { name: 'Failures' })).toBeVisible()
       await expect(page.getByRole('table', { name: 'Task health by group' })).toBeVisible()
       await expect(page.getByTestId('worker-strip')).toBeVisible()
-      await expect(subtitle(page)).toContainText('ending')
+      await expect(subtitle(page)).toHaveCount(0)
 
       state.failing = false
       await delayEndpoints(page, [endpoint], 1000)
@@ -372,29 +370,31 @@ test.describe('Overview states', () => {
     await expect(staleLine(page)).toHaveCount(1)
   })
 
-  test('"All clear" goes away while the failures keep failing', async ({ page }) => {
+  test('the empty failures list stays while the failures keep failing, and the page says why', async ({
+    page,
+  }) => {
     await open(page, emptySummaryEndpoints, { clock: true })
     const wrong = page.getByRole('region', { name: 'What’s wrong' })
-    await expect(wrong).toContainText('All clear: no failures or anomalies in the last 6h.')
+    await expect(wrong).toContainText('No failures')
 
     await failSummaryEndpoints(page, { endpoints: [FAILURES_ENDPOINT] })
     await pollAndRetry(page)
 
     await expect(staleLine(page)).toBeVisible(AFTER_RETRIES)
-    await expect(wrong).not.toContainText('All clear')
+    await expect(wrong).toContainText('No failures')
   })
 
-  test('"All clear" goes away while the anomalies keep failing, and the page says why', async ({
+  test('the empty failures list stays while the anomalies keep failing, and the page says why', async ({
     page,
   }) => {
     await open(page, emptySummaryEndpoints, { clock: true })
     const wrong = page.getByRole('region', { name: 'What’s wrong' })
-    await expect(wrong).toContainText('All clear: no failures or anomalies in the last 6h.')
+    await expect(wrong).toContainText('No failures')
 
     await failSummaryEndpoints(page, { endpoints: [ANOMALIES_ENDPOINT] })
     await pollAndRetry(page)
 
     await expect(staleLine(page)).toBeVisible(AFTER_RETRIES)
-    await expect(wrong).not.toContainText('All clear')
+    await expect(wrong).toContainText('No failures')
   })
 })

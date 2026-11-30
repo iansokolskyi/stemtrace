@@ -96,14 +96,12 @@ test.describe('Overview', () => {
   }) => {
     await openOverview(page)
     const tiles = page.getByTestId('kpi-tiles')
-    await expect(tiles.getByRole('button', { name: /Runs \/ min/ })).toContainText('8.4')
+    await expect(tiles.getByRole('button', { name: /Runs per min/ })).toContainText('8.4')
     await expect(tiles.getByRole('button', { name: /Failure rate/ })).toContainText('4.0%')
-    await expect(tiles.getByRole('button', { name: /Failure rate/ })).toContainText('earlier: 1.0%')
+    await expect(tiles.getByRole('button', { name: /Failure rate/ })).toContainText('Earlier 1.0%')
     await expect(tiles.getByTestId('workers-tile')).toContainText('2/3')
 
-    await expect(page.getByRole('table', { name: 'Failures by exception' })).toContainText(
-      'ValueError',
-    )
+    await expect(page.getByRole('table', { name: 'Failures' })).toContainText('ValueError')
     await expect(page.getByTestId('worker-strip').getByRole('button')).toHaveCount(3)
     await expect(page.getByTestId('health-group')).toHaveCount(2)
     // Worst failure rate first, its tasks below it
@@ -129,9 +127,7 @@ test.describe('Overview', () => {
     scenario.buckets = scenario.buckets.map(() => ({ success: 10, failure: 0, retry: 0 }))
     await mockOverview(page, scenario)
     await page.goto('/')
-    await expect(
-      page.getByText('All clear: no failures or anomalies in the last 6h.'),
-    ).toBeVisible()
+    await expect(page.getByText('No failures')).toBeVisible()
   })
 
   test('the range asks the endpoints for its window; All sends no window to the stats', async ({
@@ -184,6 +180,54 @@ test.describe('Overview', () => {
     ).toHaveCount(12)
     await page.getByTestId('runs-chart').getByRole('button').nth(0).click()
     await expect(panelOf(page)).toBeVisible()
+  })
+
+  for (const [width, count] of [400, 900, 1280, 1600].flatMap((w) =>
+    [12, 22, 73, 300, 1440].map((n) => [w, n] as const),
+  )) {
+    test(`at ${width}px with ${count} buckets the axis names its zone once and no labels touch`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await openOverview(
+        page,
+        '/',
+        ({ scenario }) => {
+          scenario.start = scenario.start + scenario.buckets.length * 300_000 - count * 300_000
+          scenario.buckets = Array.from({ length: count }, (_, i) => scenario.buckets[i % 12])
+        },
+        { bars: false },
+      )
+      await expect(page.getByTestId('chart-bar')).toHaveCount(count)
+      const labels = page.locator('[data-testid="runs-chart"] svg text').filter({
+        hasText: /^(\d\d:\d\d|UTC)$/,
+      })
+      await expect(labels.filter({ hasText: /^UTC$/ })).toHaveCount(1)
+      // The chart lays out again once it has measured its box, so poll until it settles
+      const touching = async (): Promise<string[]> => {
+        const boxes = await labels.evaluateAll((els) =>
+          els.map((e) => {
+            const r = e.getBoundingClientRect()
+            return { text: e.textContent ?? '', left: r.left, right: r.right }
+          }),
+        )
+        boxes.sort((a, b) => a.left - b.left)
+        return boxes.length < 3
+          ? ['fewer than 3 labels']
+          : boxes
+              .slice(1)
+              .flatMap((box, i) =>
+                box.left > boxes[i].right + 2 ? [] : [`${boxes[i].text} touches ${box.text}`],
+              )
+      }
+      await expect.poll(touching).toEqual([])
+    })
+  }
+
+  test('a selected span names its time zone', async ({ page }) => {
+    await openOverview(page)
+    await page.getByTestId('chart-bar').nth(0).click()
+    await expect(panelOf(page).getByRole('heading').first()).toHaveText(/^\d\d:\d\d–\d\d:\d\d UTC$/)
   })
 })
 
@@ -378,7 +422,7 @@ test.describe('Triage panel behaviour', () => {
       page.getByTestId('workers-tile'),
       page.getByTestId('runs-chart'),
       page.getByTestId('worker-strip'),
-      page.getByRole('table', { name: 'Failures by exception' }),
+      page.getByRole('table', { name: 'Failures' }),
     ]
     const before = await Promise.all(targets.map((t) => t.boundingBox()))
     await page.getByRole('button', { name: 'ValueError' }).click()
@@ -470,7 +514,7 @@ test.describe('Triage panel behaviour', () => {
     await openOverview(page)
     await page.getByRole('button', { name: 'No exception class' }).click()
     expect(panelValue(page)).toBe(`exception:${encodeURIComponent(exceptionId(null))}`)
-    await expect(panelOf(page)).toContainText('carry no exception class')
+    await expect(panelOf(page)).toContainText('Open a task above to see its runs.')
     await expect(panelOf(page).getByTestId('panel-run')).toHaveCount(0)
   })
 
@@ -691,7 +735,9 @@ test.describe('Overview anomalies', () => {
     await openOverview(page, '/', withAnomalies)
     const tile = page.getByTestId('kpi-tiles').getByRole('button', { name: /Anomalies/ })
     await expect(tile).toContainText('3')
-    await expect(tile).toContainText('1 stuck, 1 unregistered, 1 no workers online')
+    for (const kind of ['1 stuck', '1 unregistered', '1 no workers online']) {
+      await expect(tile.getByText(kind, { exact: true })).toBeVisible()
+    }
   })
 
   test('the Overview shares the badge request, which asks the workers', async ({ page }) => {
@@ -756,7 +802,7 @@ test.describe('Overview anomalies', () => {
       .click()
     const panel = panelOf(page)
     await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Stuck step_2')
-    await expect(panel.getByTestId('panel-anomaly')).toContainText('Stuck: running past its limit')
+    await expect(panel.getByTestId('panel-anomaly')).toContainText('Stuck')
     await expect(panel.getByTestId('panel-anomaly')).toContainText('41m')
     await expect(panel.getByRole('link', { name: 'Open task page' })).toHaveAttribute(
       'href',
@@ -774,7 +820,7 @@ test.describe('Overview anomalies', () => {
       .filter({ hasText: 'sync_invoices' })
       .getByRole('button')
       .click()
-    await expect(panelOf(page).getByTestId('panel-anomaly')).toContainText('6 tasks PENDING')
+    await expect(panelOf(page).getByTestId('panel-anomaly')).toContainText('6 tasks pending')
     await expect(panelOf(page).getByRole('heading', { name: 'Runs' })).toBeVisible()
   })
 
@@ -824,31 +870,27 @@ test.describe('Overview anomalies', () => {
       page.getByTestId('kpi-tiles').getByRole('button', { name: /Anomalies/ }),
     ).toContainText('None')
     await expect(page.getByTestId('overview-anomalies')).toHaveCount(0)
-    await expect(page.getByText('All clear')).toHaveCount(0)
   })
 
-  test('with no failures and no anomalies it says all clear for both', async ({ page }) => {
+  test('with no failures and no anomalies it says no failures', async ({ page }) => {
     await openOverview(page, '/', ({ scenario }) => {
       scenario.failures = []
     })
-    await expect(
-      page.getByText('All clear: no failures or anomalies in the last 6h.'),
-    ).toBeVisible()
+    await expect(page.getByText('No failures')).toBeVisible()
   })
 
-  test('with failures cleared but an anomaly present it does not say all clear', async ({
+  test('with failures cleared and an anomaly present it still says no failures', async ({
     page,
   }) => {
     await openOverview(page, '/', (setup) => {
       setup.scenario.failures = []
       withAnomalies(setup)
     })
-    await expect(page.getByText('No failures in the last 6h.')).toBeVisible()
-    await expect(page.getByText('All clear')).toHaveCount(0)
+    await expect(page.getByText('No failures')).toBeVisible()
     await expect(page.getByTestId('overview-anomaly')).toHaveCount(3)
   })
 
-  test('when the server has no anomalies endpoint the tile says so and nothing claims all clear', async ({
+  test('when the server has no anomalies endpoint the tile says so and the card says no failures', async ({
     page,
   }) => {
     await openOverview(page, '/', ({ api, scenario }) => {
@@ -858,8 +900,7 @@ test.describe('Overview anomalies', () => {
     await expect(
       page.getByTestId('kpi-tiles').getByRole('button', { name: /Anomalies/ }),
     ).toContainText('Unavailable')
-    await expect(page.getByText('All clear')).toHaveCount(0)
-    await expect(page.getByText('No failures in the last 6h.')).toBeVisible()
+    await expect(page.getByText('No failures')).toBeVisible()
   })
 
   test('the six tiles keep their place when the anomalies arrive late', async ({ page }) => {
@@ -948,7 +989,7 @@ test.describe('Workers tile', () => {
   test('with no workers the panel says so and keeps the link', async ({ page }) => {
     await openOverview(page, '/', ({ api }) => api.setWorkers([]))
     await tile(page).click()
-    await expect(panelOf(page).getByText('No workers registered.')).toBeVisible()
+    await expect(panelOf(page).getByText('No workers')).toBeVisible()
     await expect(panelOf(page).getByRole('listitem')).toHaveCount(0)
     await expect(panelOf(page).getByRole('link', { name: 'All workers' })).toBeVisible()
   })
@@ -1004,7 +1045,7 @@ test.describe('A span stays a span when the chart moves on', () => {
         else await page.clock.runFor(16_000)
 
         await expect(panelOf(page).getByTestId('panel-run')).toHaveCount(0)
-        await expect(panelOf(page)).toContainText('No runs match.')
+        await expect(panelOf(page)).toContainText('No runs match')
         expect(urls.at(-1)).toContain('updated_before')
         if (kind === 'brush' && how === 'a live refetch') {
           // The brush is the same span, so its button still marks it
@@ -1040,13 +1081,15 @@ test.describe('A span stays a span when the chart moves on', () => {
       ]),
     )
     const tile = page.getByTestId('kpi-tiles').getByRole('button', { name: /Anomalies/ })
-    const text = '1 stuck, 1 interrupted, 1 unregistered, 1 no workers online'
-    await expect(tile).toContainText(text)
-    const box = await tile.getByText(text).boundingBox()
+    const kinds = ['1 stuck', '1 interrupted', '1 unregistered', '1 no workers online']
     const tileBox = await tile.boundingBox()
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
-      (tileBox?.y ?? 0) + (tileBox?.height ?? 0),
-    )
+    for (const kind of kinds) {
+      const box = await tile.getByText(kind, { exact: true }).boundingBox()
+      expect(box, kind).not.toBeNull()
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
+        (tileBox?.y ?? 0) + (tileBox?.height ?? 0),
+      )
+    }
   })
 })
 
@@ -1094,7 +1137,10 @@ test.describe('Tile notes stay inside their band', () => {
             )
           expect(fits).toBe(true)
         }
-        await expect(workersTile.locator('span.line-clamp-3')).toHaveAttribute('title', /offline: /)
+        await expect(workersTile.locator('span.line-clamp-3')).toHaveAttribute(
+          'title',
+          /offline for /,
+        )
       })
     }
   }
@@ -1131,7 +1177,7 @@ test.describe('A span waits for the chart', () => {
     await page.addInitScript(() => {
       ;(window as unknown as { __flash: boolean }).__flash = false
       new MutationObserver(() => {
-        if (document.body?.textContent?.includes('No runs match.')) {
+        if (document.body?.textContent?.includes('No runs match')) {
           ;(window as unknown as { __flash: boolean }).__flash = true
         }
       }).observe(document, { subtree: true, childList: true, characterData: true })
@@ -1184,7 +1230,7 @@ test.describe('Overview failure message line', () => {
 
   const wrongRow = (page: Page, exception: string): Locator =>
     page
-      .getByRole('table', { name: 'Failures by exception' })
+      .getByRole('table', { name: 'Failures' })
       .getByRole('row')
       .filter({ has: page.getByRole('button', { name: exception, exact: true }) })
 
@@ -1207,7 +1253,7 @@ test.describe('Overview failure message line', () => {
         group.latest_message = messages[key]
       }
     })
-    await expect(page.getByRole('table', { name: 'Failures by exception' })).toBeVisible()
+    await expect(page.getByRole('table', { name: 'Failures' })).toBeVisible()
   }
 
   test('row 1: strips the class prefix and puts the text in the title', async ({ page }) => {
@@ -1257,9 +1303,7 @@ test.describe('Overview failure message line', () => {
 
   test('row 7: a null, blank or missing message draws no line', async ({ page }) => {
     await openWith(page, { ValueError: null, TimeoutError: '   ' })
-    await expect(page.getByRole('table', { name: 'Failures by exception' })).toContainText(
-      'TimeoutError',
-    )
+    await expect(page.getByRole('table', { name: 'Failures' })).toContainText('TimeoutError')
     await expect(page.getByTestId('failure-message')).toHaveCount(0)
   })
 

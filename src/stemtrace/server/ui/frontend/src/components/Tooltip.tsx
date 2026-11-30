@@ -8,7 +8,7 @@ import type { CSSProperties, ReactNode } from 'react'
 type TooltipPlacement = 'top' | 'top-start' | 'bottom' | 'bottom-end' | 'left' | 'right'
 
 interface TooltipProps {
-  content: string
+  content: ReactNode
   placement?: TooltipPlacement
   children: ReactNode
   /** Classes for the wrapper, for a trigger that sits in a plot or a flex row. */

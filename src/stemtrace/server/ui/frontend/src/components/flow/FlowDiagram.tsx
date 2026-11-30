@@ -4,7 +4,14 @@ import { containerTitle } from '@/components/flows/flowSummary'
 import { IconGlyph } from '@/components/Icon'
 import { stateLook } from '@/components/StatusChip'
 import { formatSpan } from '@/utils/format'
-import { activate, shortNamesOf, taskSubtitle, toneOf, truncate, wrapTwo } from './flowFacts'
+import {
+  activate,
+  shortNamesOf,
+  taskSubtitle,
+  taskSubtitleParts,
+  toneOf,
+  truncate,
+} from './flowFacts'
 import { type FlowLayout, lastNameSegment, type PlacedContainer } from './layoutFlow'
 import { trackPath } from './trackPath'
 
@@ -169,10 +176,8 @@ export function FlowDiagram({
           }
           if (item.kind === 'more') {
             const block = layout.more[item.index]
-            const label =
-              block.kind === 'more'
-                ? `+${block.hiddenCount} more: ${block.summary}. Click to expand.`
-                : 'Collapse back to the first 3 and any failed.'
+            const label = block.kind === 'more' ? 'Expand' : 'Collapse'
+            const described = block.kind === 'more' ? `${block.hiddenCount} more` : undefined
             const toggle = () => onToggleExpanded(block.containerId)
             return (
               <g
@@ -185,6 +190,7 @@ export function FlowDiagram({
                 tabIndex={0}
                 role="button"
                 aria-label={label}
+                aria-description={described}
                 onClick={toggle}
                 onKeyDown={activate(toggle)}
               >
@@ -201,7 +207,7 @@ export function FlowDiagram({
                 {block.kind === 'more' ? (
                   <text x={12} y={21}>
                     <tspan className="t1">+{block.hiddenCount} more</tspan>
-                    <tspan dx={8}>{truncate(block.summary, 14)}</tspan>
+                    <tspan dx={8}>{truncate(block.summaryParts[0] ?? '', 14)}</tspan>
                   </text>
                 ) : (
                   <text className="t1" x={12} y={21}>
@@ -218,8 +224,7 @@ export function FlowDiagram({
             )
           }
           const box = layout.notRun[item.index]
-          const [first, second] = wrapTwo(box.text, 22)
-          const label = `Callback not run, ${box.text}`
+          const label = 'Callback not run'
           return (
             <g
               key={`n:${box.id}`}
@@ -231,6 +236,7 @@ export function FlowDiagram({
               tabIndex={0}
               role="button"
               aria-label={label}
+              aria-description={box.text}
               onClick={() => onSelect(box.chordId)}
               onKeyDown={activate(() => onSelect(box.chordId))}
             >
@@ -245,11 +251,13 @@ export function FlowDiagram({
                 not run
               </text>
               <text className="t2" x={34} y={54}>
-                {first}
+                {box.word}
               </text>
-              <text className="t2" x={34} y={69}>
-                {second}
-              </text>
+              {box.detail && (
+                <text className="t2" x={34} y={69}>
+                  {box.detail}
+                </text>
+              )}
             </g>
           )
         })}
@@ -380,6 +388,7 @@ function TaskBlock({
   const tone = toneOf(node.state)
   const member = placed.containerId !== null
   const subtitle = taskSubtitle(node)
+  const parts = taskSubtitleParts(node)
   const label = [`${node.name}${shortLabel ? ` ${shortLabel}` : ''}`, look.word, subtitle]
     .filter(Boolean)
     .join(', ')
@@ -426,7 +435,14 @@ function TaskBlock({
             {truncate(shortName, 22)}
           </text>
           <text className="t2" x={34} y={38}>
-            {truncate(subtitle, 23)}
+            {parts.length > 1 ? (
+              <>
+                <tspan>{truncate(parts[0], 12)}</tspan>
+                <tspan dx={8}>{parts[1]}</tspan>
+              </>
+            ) : (
+              truncate(parts[0] ?? '', 23)
+            )}
           </text>
         </>
       )}

@@ -28,6 +28,12 @@ export interface Brush {
 
 const MARGIN = { l: 40, r: 6, t: 22, b: 22 }
 const GAP_MIN_BAR = 6
+// Half an `HH:MM` tick label and the `UTC` axis label plus a gap, at 11 px
+const TICK_HALF_PX = 16
+// Tick labels are `HH:MM` at 11 px (about 30 px) plus a gap; strides are whole hours and halves
+const TICK_MIN_GAP_PX = 44
+const TICK_STRIDES = [1, 2, 3, 4, 6, 12, 24, 36, 48, 72, 144, 288, 576, 1440]
+const UTC_LABEL_PX = 28
 const DRAG_PX = 4
 
 /** The tick step of the y axis: 1, 2 or 5 times a power of ten. */
@@ -178,7 +184,11 @@ export function RunsChart({
     return found
   })()
 
-  const every = n > 24 ? 12 : 2
+  // Every 2nd (or 12th) bucket, wider still when the bars are too narrow for a label each
+  const every = Math.max(
+    n > 24 ? 12 : 2,
+    TICK_STRIDES.find((stride) => stride * bw >= TICK_MIN_GAP_PX) ?? n,
+  )
   const gap = bw > GAP_MIN_BAR ? 1.5 : 0.5
   const shown = hover !== null ? buckets[hover] : undefined
   // The tooltip sits right of the bar (the box has 12px of padding), and flips left near the edge
@@ -224,14 +234,7 @@ export function RunsChart({
               Open runs
             </button>
           </>
-        ) : (
-          <span className="text-small text-muted">
-            UTC.{' '}
-            {view === 'table'
-              ? 'Click a row to open its runs.'
-              : 'Drag to select, click a bar to open its runs.'}
-          </span>
-        )}
+        ) : null}
         <fieldset
           aria-label="Chart view"
           hidden={state.phase !== 'data'}
@@ -263,9 +266,7 @@ export function RunsChart({
         ) : view === 'table' ? (
           <ChartTable buckets={buckets} />
         ) : n === 0 ? (
-          <p className="m-0 px-4 py-10 text-center text-small text-muted">
-            No runs in this window.
-          </p>
+          <p className="m-0 px-4 py-10 text-center text-small text-muted">No runs</p>
         ) : (
           <>
             {/* biome-ignore lint/a11y/useSemanticElements: an svg cannot be a fieldset; it is one group the arrow keys move through */}
@@ -276,7 +277,8 @@ export function RunsChart({
               role="group"
               // biome-ignore lint/a11y/noNoninteractiveTabindex: the chart is keyboard-operable (arrows, Enter)
               tabIndex={0}
-              aria-label="Stacked bars of successful, failed and retried runs per bucket. Arrow keys move between buckets, Enter opens the runs in a bucket."
+              aria-label="Runs per bucket"
+              aria-description="Arrow keys move between buckets, Enter opens the runs in a bucket."
               className="block h-auto w-full cursor-crosshair touch-pan-y select-none"
               onPointerDown={(e) => {
                 if (e.button > 0) return
@@ -389,8 +391,19 @@ export function RunsChart({
                   </text>
                 )
               })}
+              {/* The axis names its zone once, at its right end; a tick label that would touch it is skipped */}
+              <text
+                x={width - MARGIN.r}
+                y={height - 6}
+                textAnchor="end"
+                fontSize={11}
+                fill="var(--muted)"
+              >
+                UTC
+              </text>
               {buckets.map((b, i) =>
-                i % every === 0 ? (
+                i % every === 0 &&
+                MARGIN.l + i * bw + TICK_HALF_PX < width - MARGIN.r - UTC_LABEL_PX ? (
                   <g key={b.start}>
                     <line
                       x1={MARGIN.l + i * bw}

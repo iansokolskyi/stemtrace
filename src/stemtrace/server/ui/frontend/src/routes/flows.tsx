@@ -8,8 +8,7 @@ import { Skeleton, SkeletonRegion } from '@/components/Skeleton'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useNextPage } from '@/hooks/useNextPage'
 import { useViewState } from '@/hooks/useViewState'
-import { formatCount } from '@/utils/format'
-import { flowsSearch, hasDates } from './-search'
+import { flowsSearch } from './-search'
 
 export const Route = createFileRoute('/flows')({
   component: FlowsPage,
@@ -35,18 +34,10 @@ function FlowsPage() {
   })
 
   const graphs = data?.pages.flatMap((page) => page.graphs) ?? []
-  const total = data?.pages[0]?.total
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Flows"
-        summary={
-          (total !== undefined &&
-            `${formatCount(total)} ${total === 1 ? 'flow' : 'flows'} ${hasDates(dates) ? 'in this time window' : 'in the retention window'}`) ||
-          null
-        }
-      />
+      <PageHeader title="Flows" />
 
       <PageStale views={[view]} className="" />
 
@@ -55,9 +46,7 @@ function FlowsPage() {
       ) : view.phase === 'error' ? (
         <LoadFailure what="flows" view={view} />
       ) : graphs.length === 0 ? (
-        <p className="rounded-lg bg-surface px-4 py-10 text-center text-muted">
-          {hasDates(dates) ? 'No flows in this time window.' : 'No flows yet.'}
-        </p>
+        <p className="rounded-lg bg-surface px-4 py-10 text-center text-muted">No flows</p>
       ) : (
         <>
           <section aria-label="Flows" className="overflow-hidden rounded-lg bg-surface">

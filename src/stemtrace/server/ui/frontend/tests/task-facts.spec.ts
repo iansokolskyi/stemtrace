@@ -14,11 +14,18 @@ interface FactCase {
   /** Fields that make the row appear, and the text it shows. */
   present: Partial<MockTask>
   value: string
+  /** Elements the value is drawn as, when it is a list of tags */
+  parts?: string[]
 }
 
 const CASES: FactCase[] = [
   { label: 'Group', present: { task_group: 'Billing' }, value: 'Billing' },
-  { label: 'Tags', present: { tags: ['money', 'nightly'] }, value: 'money, nightly' },
+  {
+    label: 'Tags',
+    present: { tags: ['money', 'nightly'] },
+    value: 'moneynightly',
+    parts: ['money', 'nightly'],
+  },
   { label: 'Worker', present: { hostname: 'celery@worker-1' }, value: 'celery@worker-1' },
   { label: 'Queue', present: { queue: 'invoices' }, value: 'invoices' },
   { label: 'Routing key', present: { routing_key: 'invoices.send' }, value: 'invoices.send' },
@@ -26,12 +33,15 @@ const CASES: FactCase[] = [
 ]
 
 test.describe('Facts', () => {
-  for (const { label, present, value } of CASES) {
+  for (const { label, present, value, parts } of CASES) {
     test(`${label} shows its value when known`, async ({ page }) => {
       await openTask(page, successTask(present))
       const row = facts(page).locator('dt', { hasText: new RegExp(`^${label}$`) })
       await expect(row).toBeVisible()
-      await expect(row.locator('xpath=following-sibling::dd[1]')).toHaveText(value)
+      const dd = row.locator('xpath=following-sibling::dd[1]')
+      await expect(dd).toHaveText(value)
+      // Tags are one element each, never a comma-joined string
+      if (parts) await expect(dd.getByTestId('task-tags').locator('> span')).toHaveText(parts)
     })
 
     test(`${label} has no row when unknown, and no dash stands in for it`, async ({ page }) => {

@@ -26,11 +26,7 @@ function GraphDetailPage() {
       </Link>
     )
     if (isNotFound(view.error)) {
-      return (
-        <Notice action={back}>
-          This flow is no longer stored. It may have left the retention window.
-        </Notice>
-      )
+      return <Notice action={back}>This flow is no longer stored.</Notice>
     }
     return <LoadFailure what="the flow" view={view} action={back} />
   }

@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactElement, ReactNode } from 'react'
 import type { TaskNode } from '@/api/client'
+import { Tag, Tags } from '@/components/Tag'
 import { useCarriedRange } from '@/hooks/useCarriedRange'
 import { formatDateTime, formatSpan } from '@/utils/format'
 import { Panel } from './Panel'
@@ -16,7 +17,17 @@ function factsOf(task: TaskNode, workerLink: ReactNode): Fact[] {
   const retries = retryCount(task)
   const candidates: (Fact | false | null | undefined | '')[] = [
     task.task_group && { label: 'Group', value: task.task_group },
-    task.tags && task.tags.length > 0 && { label: 'Tags', value: task.tags.join(', ') },
+    task.tags &&
+      task.tags.length > 0 && {
+        label: 'Tags',
+        value: (
+          <Tags testId="task-tags">
+            {task.tags.map((tag) => (
+              <Tag key={tag}>{tag}</Tag>
+            ))}
+          </Tags>
+        ),
+      },
     task.hostname && { label: 'Worker', value: workerLink },
     task.queue && { label: 'Queue', value: task.queue },
     task.routing_key && { label: 'Routing key', value: task.routing_key },

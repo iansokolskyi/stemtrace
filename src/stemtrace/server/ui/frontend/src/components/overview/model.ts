@@ -63,17 +63,24 @@ export function gradeOf(
   return factor >= warn ? 'warn' : 'ok'
 }
 
-/** The tile's second line: `In baseline`, or how far above or below it the value is. */
+/** The tile's note: how far off its baseline the value is (`+40%`, `2.4×`); nothing while in baseline. */
 export function baselineNote(grade: Grade, value: number, baseline: number): string {
-  if (grade === 'ok') return baseline > 0 ? 'In baseline' : ''
-  if (baseline <= 0) return 'Above baseline'
+  if (grade === 'ok') return ''
+  if (baseline <= 0) return 'New'
   const ratio = value / baseline
   const far = ratio >= 2 || ratio <= 0.5
-  const amount = far
+  return far
     ? `${ratio.toFixed(1)}×`
     : `${ratio > 1 ? '+' : '−'}${Math.abs((ratio - 1) * 100).toFixed(0)}%`
-  const side = ratio > 1 ? 'above' : 'below'
-  return `${grade === 'bad' ? `Well ${side}` : `${side[0].toUpperCase()}${side.slice(1)}`} baseline: ${amount}`
+}
+
+/** The words behind a tile's note, for its tooltip: `Above baseline: +40%`, or `In baseline`. */
+export function baselineHint(grade: Grade, value: number, baseline: number): string {
+  if (grade === 'ok') return baseline > 0 ? 'In baseline' : ''
+  if (baseline <= 0) return 'Above baseline: none earlier'
+  const side = value / baseline > 1 ? 'above' : 'below'
+  const lead = grade === 'bad' ? `Well ${side}` : `${side[0].toUpperCase()}${side.slice(1)}`
+  return `${lead} baseline: ${baselineNote(grade, value, baseline)}`
 }
 
 /** Runs per minute, `2.4`; `0` stays `0`. */

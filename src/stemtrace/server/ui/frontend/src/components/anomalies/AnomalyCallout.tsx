@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { Anomaly } from '@/api/anomalies'
 import { Icon } from '@/components/Icon'
 import { AnomalyActions } from './AnomalyActions'
-import { explain, kindHeading, sinceText } from './anomalies'
+import { explain, kindHeading, sinceAge, sinceTitle } from './anomalies'
 
 interface AnomalyCalloutProps {
   anomaly: Anomaly
@@ -10,7 +10,7 @@ interface AnomalyCalloutProps {
   placement: 'task' | 'fleet'
 }
 
-/** A tinted callout: what is wrong, since when, and the links onward. */
+/** A tinted callout: the kind, the one sentence that says why, its age and the links onward. */
 export function AnomalyCallout({ anomaly, placement }: AnomalyCalloutProps): ReactElement {
   const fleet = placement === 'fleet'
   return (
@@ -27,8 +27,12 @@ export function AnomalyCallout({ anomaly, placement }: AnomalyCalloutProps): Rea
         <h2 className="mb-0.5 text-body font-medium">{kindHeading(anomaly)}</h2>
         <p className="mb-2 text-body [overflow-wrap:anywhere]">
           {explain(anomaly)}{' '}
-          <span className="text-muted">
-            {fleet ? 'Oldest' : 'Since'} {sinceText(anomaly.since)}.
+          <span
+            data-testid="anomaly-age"
+            title={sinceTitle(anomaly.since, fleet ? 'Oldest since' : 'Since')}
+            className="text-muted"
+          >
+            {sinceAge(anomaly.since)}
           </span>
         </p>
         <AnomalyActions anomaly={anomaly} from={fleet ? 'list' : 'task'} />

@@ -153,6 +153,23 @@ test.describe('EventHistory', () => {
   })
 })
 
+test.describe('ExecutionTimeline in a zone ahead of UTC', () => {
+  test.use({ timezoneId: 'Europe/Kyiv' })
+
+  test('the start and end times are UTC and the end names the zone', async ({ page }) => {
+    const task = successTask()
+    const { task_id, name } = task
+    task.events = [
+      createMockEvent(task_id, name, 'PENDING', { timestamp: at(0) }),
+      createMockEvent(task_id, name, 'SUCCESS', { timestamp: at(3) }),
+    ]
+    await openTask(page, task)
+    const utc = (t: string): string => new Date(t).toISOString().slice(11, 19)
+    await expect(timeline(page)).toContainText(utc(at(0)))
+    await expect(timeline(page)).toContainText(`${utc(at(3))} UTC`)
+  })
+})
+
 test.describe('ExecutionTimeline', () => {
   test('one segment per event, each with its state and duration, in the state colour', async ({
     page,

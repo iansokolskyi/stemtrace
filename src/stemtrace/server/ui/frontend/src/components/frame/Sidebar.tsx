@@ -42,8 +42,9 @@ export function Sidebar({ isDrawer, open, onNavigate, ref }: SidebarProps): Reac
         <div>
           <b className="block text-title font-semibold tracking-[-0.01em]">stemtrace</b>
           {health?.broker && (
-            <small className="block text-meta leading-snug text-muted">
-              Broker: {health.broker}
+            <small className="flex gap-1 text-meta leading-snug text-muted">
+              <span>Broker</span>
+              <span className="text-ink">{health.broker}</span>
             </small>
           )}
         </div>
@@ -59,7 +60,9 @@ export function Sidebar({ isDrawer, open, onNavigate, ref }: SidebarProps): Reac
             icon="server"
             onNavigate={onNavigate}
             badge={
-              offlineWorkers ? { text: `${offlineWorkers} offline`, tone: 'failure' } : undefined
+              offlineWorkers
+                ? { count: offlineWorkers, word: 'offline', tone: 'failure' }
+                : undefined
             }
           />
           <NavItem
@@ -69,7 +72,7 @@ export function Sidebar({ isDrawer, open, onNavigate, ref }: SidebarProps): Reac
             onNavigate={onNavigate}
             badge={
               notRegistered
-                ? { text: `${notRegistered} not registered`, tone: 'anomaly' }
+                ? { count: notRegistered, word: 'unregistered', tone: 'anomaly' }
                 : undefined
             }
           />
@@ -78,7 +81,15 @@ export function Sidebar({ isDrawer, open, onNavigate, ref }: SidebarProps): Reac
             label="Anomalies"
             icon="alert"
             onNavigate={onNavigate}
-            badge={anomalyCount ? { text: String(anomalyCount), tone: 'anomaly' } : undefined}
+            badge={
+              anomalyCount
+                ? {
+                    count: anomalyCount,
+                    word: anomalyCount === 1 ? 'anomaly' : 'anomalies',
+                    tone: 'anomaly',
+                  }
+                : undefined
+            }
           />
         </nav>
         <SidebarGroups onNavigate={onNavigate} />
