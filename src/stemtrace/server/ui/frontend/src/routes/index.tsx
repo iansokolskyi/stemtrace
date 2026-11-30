@@ -101,7 +101,8 @@ function OverviewPage() {
 
   return (
     <PanelProvider>
-      <div>
+      {/* The cards lay out by the width of this column, which the open triage panel narrows */}
+      <div className="@container">
         <PageHeader title="Overview" />
         <PageStale views={[...Object.values(views), ...anomalyViews]} />
         {views.overview.phase === 'error' && showsError(views.overview.error) && (

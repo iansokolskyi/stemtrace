@@ -43,6 +43,33 @@ test.describe('Triage panel pushes the page', () => {
     })
   }
 
+  // The cards lay out by their column's width, so the narrowed page reflows instead of squeezing
+  for (const [width, perRow] of [
+    [1280, 2],
+    [1600, 3],
+  ] as const) {
+    test(`at ${width} px with the panel open the six tiles are ${perRow} to a row and nothing spills out`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await openOverview(page, PANEL)
+      await expect(page.getByTestId('triage-panel')).toBeVisible()
+      const tiles = page.getByTestId('kpi-tiles').locator('> *')
+      await expect(tiles).toHaveCount(6)
+      const boxes = await tiles.evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          const spill = [...el.querySelectorAll('*')].filter(
+            (child) => child.getBoundingClientRect().right > r.right + 0.5,
+          ).length
+          return { y: Math.round(r.y), spill }
+        }),
+      )
+      expect(new Set(boxes.map((b) => b.y)).size).toBe(6 / perRow)
+      expect(boxes.map((b) => b.spill)).toEqual([0, 0, 0, 0, 0, 0])
+    })
+  }
+
   test('below 1280 px the panel stays an overlay and the page keeps its width', async ({
     page,
   }) => {

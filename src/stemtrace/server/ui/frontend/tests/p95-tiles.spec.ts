@@ -284,7 +284,9 @@ test.describe('p95 tiles', () => {
       const p95 = p95Of(s)
       p95.runtime_series = p95.runtime_series.map((v, i) => (i === 5 ? v : null))
     })
-    const svg = runtimeTile(page).locator('svg').last()
+    // The sparkline itself, not the note's 12 px icon that is drawn before the series arrives
+    const svg = runtimeTile(page).locator('svg[preserveAspectRatio="none"]')
+    await expect(svg).toHaveCount(1)
     const box = await svg.boundingBox()
     // Wider than the viewBox's 100 units, so a circle in user units would be stretched
     expect(box?.width ?? 0).toBeGreaterThan(150)

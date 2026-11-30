@@ -29,7 +29,7 @@ export function AnomalyList({
   const rows: Anomaly[] = [...(anomalies.fleet ? [anomalies.fleet] : []), ...anomalies.items]
   return (
     <div
-      className="min-w-0 border-t border-rule min-[1560px]:border-t-0 min-[1560px]:border-l"
+      className="min-w-0 border-t border-rule @min-[1250px]:border-t-0 @min-[1250px]:border-l"
       data-testid="overview-anomalies"
     >
       <SubHeading

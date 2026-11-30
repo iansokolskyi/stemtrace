@@ -61,7 +61,7 @@ export function WhatsWrong({
         <div
           className={
             hasAnomalies
-              ? 'border-t border-rule min-[1560px]:grid min-[1560px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
+              ? 'border-t border-rule @min-[1250px]:grid @min-[1250px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
               : ''
           }
         >

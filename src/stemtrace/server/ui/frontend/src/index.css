@@ -418,7 +418,8 @@ body {
 .worker-cell:nth-child(2n + 1)::before {
   content: "";
 }
-@media (min-width: 900px) {
+/* The widths of the strip's grid classes: they read the page's column, not the window, and sit 20px under the window sizes they replace so a scrollbar does not tip them */
+@container (min-width: 600px) {
   .worker-cell:nth-child(2n + 1)::before {
     content: none;
   }
@@ -426,7 +427,7 @@ body {
     content: "";
   }
 }
-@media (min-width: 1280px) {
+@container (min-width: 960px) {
   .worker-cell:nth-child(3n + 1)::before {
     content: none;
   }
