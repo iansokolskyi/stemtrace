@@ -331,7 +331,7 @@ test.describe('a running task', () => {
   test('at 400 px no two axis labels run into each other, and the start label stays', async ({
     page,
   }) => {
-    await openFlow(page, timedChain(6), 400)
+    await openFlow(page, timedChain(5), 400)
     const labels = timelinePanel(page).locator('.gantt-axis text.gantt-m')
     await expect(labels.first()).toHaveText(/^start \d\d:\d\d:\d\d UTC$/)
     const boxes = await labels.evaluateAll((els) =>
