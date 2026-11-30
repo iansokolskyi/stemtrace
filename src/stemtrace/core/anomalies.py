@@ -292,9 +292,8 @@ def classify_anomalies(
 
     ``nodes`` and ``links`` together must cover every TASK node (the subtree
     rule walks them all); only ``nodes`` are judged for stuck and interrupted.
-    ``pending`` lists the PENDING tasks (also in one of those) for unregistered.
-    ``timeline`` maps a nodename to its worker events, ascending. O(n log n), plus a
-    similar-name scan per unregistered name; ``similar_cache`` reuses its answers across calls.
+    ``pending`` lists the PENDING tasks (also in one of those) for unregistered;
+    ``similar_cache`` reuses their scans. ``timeline``: nodename to worker events, ascending.
     """
     node_list = list(nodes)
     subtree = _subtree_progress(
