@@ -178,7 +178,7 @@ class TestGraphStoreConsistency:
         assert page.roots[0].state == TaskState.STARTED
         assert page.related["root"].state == TaskState.STARTED
 
-    def test_get_root_flows_takes_the_lock_once_for_all_roots_and_nodes(
+    def test_get_root_flows_takes_one_hold_for_the_page_then_slice_holds_per_flow(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         store = GraphStore()
@@ -202,7 +202,8 @@ class TestGraphStoreConsistency:
 
         assert len(page.roots) == 5
         assert [s.task_count for s in page.summaries.values()] == [3] * 5
-        assert lock.interleavings == 1
+        # The page hold, then one slice hold for each root (a slice fills across levels)
+        assert lock.interleavings == 1 + 5
 
 
 @pytest.fixture

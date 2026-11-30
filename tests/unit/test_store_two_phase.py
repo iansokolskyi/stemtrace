@@ -601,7 +601,9 @@ def test_filtered_graph_page_drops_a_root_evicted_and_recreated_meanwhile() -> N
     assert page.total == 5
 
 
-def test_unfiltered_graph_page_is_one_hold_so_a_parent_cannot_arrive_between() -> None:
+def test_unfiltered_graph_page_total_is_fixed_by_the_page_hold_when_roots_gain_parents() -> (
+    None
+):
     store = GraphStore()
     _flows(store, 11)
     store.add_event(_ev("anchor", TaskState.STARTED, 650))
@@ -624,9 +626,11 @@ def test_unfiltered_graph_page_is_one_hold_so_a_parent_cannot_arrive_between() -
 
     page = store.get_root_flows(limit=3)
 
-    assert lock.interleavings == 1  # one acquisition: no point between two holds
+    # The first victim got its parent before the page hold; later ones arrive during
+    # the flow reads, after the page is chosen.
+    assert lock.interleavings > 1
     assert len(page.roots) == 3
-    assert page.total == len(store._graph.root_ids)
+    assert page.total == 11
 
 
 # -- roots that came or went since the flow times were computed -------------------

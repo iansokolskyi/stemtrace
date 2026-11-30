@@ -8,6 +8,7 @@ import heapq
 import operator
 import threading
 import time
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, NamedTuple, TypeVar
 
@@ -16,11 +17,14 @@ from pydantic import BaseModel
 from stemtrace.core.anomalies import RegistryFacts
 from stemtrace.core.events import TaskState, WorkerEventType
 from stemtrace.core.graph import (
+    CHORD_HEADER_STATES,
+    FlowNode,
     FlowSummary,
     NodeType,
     TaskGraph,
     TaskNode,
     flow_summary,
+    flow_view,
     member_row_ends,
 )
 from stemtrace.server.api.schemas import WorkerStatus
@@ -149,21 +153,24 @@ def _snapshot(node: TaskNode) -> TaskNode:
     return node.snapshot()
 
 
+# Nodes copied under one hold when a flow is summarized (see ``GraphStore._read_flow``).
+FLOW_SLICE = 32
+
+
+def _enqueue(children: Iterable[str], queued: set[str], todo: deque[str]) -> None:
+    """Queue the children not seen yet, so a repeated or self-listed child is read once."""
+    for child_id in children:
+        if child_id not in queued:
+            queued.add(child_id)
+            todo.append(child_id)
+
+
 class NodeNaming(NamedTuple):
-    """What naming a node from its task arguments reads (see ``_naming_view``)."""
+    """What naming a node from its task arguments reads: its ID, name and events."""
 
     task_id: str
     name: str
     events: list[TaskEvent]
-
-
-def _naming_view(node: TaskNode) -> NodeNaming:
-    """A cheap copy of a node's name and events (``_snapshot`` costs ~35 us a node).
-
-    The events list is copied (the consumer inserts into the live one); the
-    events themselves are immutable. Call with the lock held.
-    """
-    return NodeNaming(node.task_id, node.name, list(node.events))
 
 
 # Fallback for nodes with no events (synthetic nodes)
@@ -1497,53 +1504,116 @@ class GraphStore:
     ) -> RootFlows:
         """Get root nodes, what their graph response reads and each flow's summary.
 
-        With ``with_member_ends``, ``member_ends`` holds copies of each container
-        root's member row ends, for naming them after the lock is released.
+        The page hold copies the roots. Each flow is then copied ``FLOW_SLICE``
+        nodes a hold and summarized with no lock held, so a hold does not grow
+        with the flow. A flow is not one instant: one response can mix states from
+        different moments, and a node that moves between flows during the read
+        can be missed or counted in two rows (the next read is correct). The
+        ``task_names`` filter still walks every node under one hold.
 
-        With ``task_names``, only graphs with a task of one of these names
-        (anywhere in the graph, not only the root) are listed. Takes the lock
-        once. Only the roots are snapshotted, plus the children of a root with
-        no events (a GROUP/CHORD takes its timing from them). ``containers``
-        holds the children that are not tasks (or are missing). The summaries
-        read the live nodes without copying them.
+        With ``with_member_ends``, ``member_ends`` holds each container root's member
+        row ends, for naming them. ``task_names`` lists only graphs with a task of
+        one of these names (anywhere in the graph, not only the root).
+        ``related`` holds the roots and, for a root with no events (a GROUP/CHORD
+        takes its timing from them), its children. ``containers`` holds the
+        children that are not tasks (or are missing).
         """
-
-        def build(live: list[TaskNode]) -> RootFlows:
-            """Snapshot the roots and what their response reads; the lock is held."""
-            nodes = self._graph.nodes
-            roots = [_snapshot(n) for n in live]
-            related = {root.task_id: root for root in roots}
-            containers: set[str] = set()
-            for root in roots:
-                for child_id in root.children:
-                    child = nodes.get(child_id)
-                    if child is None or child.node_type != NodeType.TASK:
-                        containers.add(child_id)
-                    if (
-                        child is not None
-                        and not root.events
-                        and child_id not in related
-                    ):
-                        related[child_id] = _snapshot(child)
-            summaries: dict[str, FlowSummary] = {}
-            member_ends: dict[str, list[NodeNaming]] = {}
-            for n in live:
-                graph = self._graph_locked(n.task_id)
-                ends = member_row_ends(graph, n.task_id) if with_member_ends else None
-                summaries[n.task_id] = flow_summary(graph, n.task_id, ends)
-                if ends is not None:
-                    member_ends[n.task_id] = [_naming_view(end) for end in ends]
-            return RootFlows(roots, related, summaries, 0, containers, member_ends)
-
-        page, total = self._page_of_roots(
-            build,
+        roots, total = self._page_of_roots(
+            lambda live: [_snapshot(n) for n in live],
             limit=limit,
             offset=offset,
             from_date=from_date,
             to_date=to_date,
             task_names=task_names,
         )
-        return page._replace(total=total)
+        related = {root.task_id: root for root in roots}
+        containers: set[str] = set()
+        summaries: dict[str, FlowSummary] = {}
+        member_ends: dict[str, list[NodeNaming]] = {}
+        for root in roots:
+            graph, with_events = self._read_flow(root)
+            for child_id in root.children:
+                child = graph.get(child_id)
+                if child is None or child.node_type != NodeType.TASK:
+                    containers.add(child_id)
+                # An event-less root's direct children are full copies (see ``_read_flow``).
+                if (
+                    isinstance(child, TaskNode)
+                    and not root.events
+                    and child_id not in related
+                ):
+                    related[child_id] = child
+            ends = member_row_ends(graph, root.task_id) if with_member_ends else None
+            summaries[root.task_id] = flow_summary(graph, root.task_id, ends)
+            if ends is not None:
+                late = self._events_of(
+                    [e.task_id for e in ends if e.task_id not in with_events]
+                )
+                member_ends[root.task_id] = [
+                    NodeNaming(e.task_id, e.name, late.get(e.task_id) or list(e.events))
+                    for e in ends
+                ]
+        return RootFlows(roots, related, summaries, total, containers, member_ends)
+
+    def _read_flow(self, root: TaskNode) -> tuple[dict[str, FlowNode], set[str]]:
+        """Copies of the root and the nodes below it, ``FLOW_SLICE`` nodes a hold.
+
+        ``root`` is the page's copy, so a root evicted since still has its flow.
+        Nodes are lean views (no events) except those the response reads events
+        of: the children of an event-less root and the chord header states. A hold
+        also reads the live children of the nodes it copies, so a chain fills a
+        slice too. A node evicted before its slice is left out, and one created
+        after its parent was copied is not reached. Returns the copies and the IDs
+        whose copy holds its events.
+        """
+        graph: dict[str, FlowNode] = {root.task_id: root}
+        full = set() if root.events else set(root.children)
+        with_events = {root.task_id}
+        todo = deque(dict.fromkeys(root.children))
+        queued = {root.task_id, *todo}
+        while todo:
+            deferred: list[Sequence[str]] = []
+            with self._lock:
+                get = self._graph.nodes.get
+                read = 0
+                # A missing (evicted) ID counts too, or one hold could drain a whole flow
+                while todo and read < FLOW_SLICE:
+                    read += 1
+                    node = get(todo.popleft())
+                    if node is None:
+                        continue
+                    node_id = node.task_id
+                    children = node.children
+                    if node_id in full:
+                        with_events.add(node_id)
+                        graph[node_id] = _snapshot(node)
+                    elif node.state in CHORD_HEADER_STATES and (
+                        node.node_type == NodeType.TASK
+                    ):
+                        with_events.add(node_id)
+                        graph[node_id] = flow_view(node, with_events=True)
+                    else:
+                        graph[node_id] = flow_view(node)
+                    if not children:
+                        continue
+                    if len(children) <= FLOW_SLICE:
+                        _enqueue(children, queued, todo)
+                    else:
+                        deferred.append(graph[node_id].children)
+            for kids in deferred:
+                _enqueue(kids, queued, todo)
+        return graph, with_events
+
+    def _events_of(self, ids: list[str]) -> dict[str, list[TaskEvent]]:
+        """Copies of these nodes' events, ``FLOW_SLICE`` nodes a hold; evicted nodes are left out."""
+        found: dict[str, list[TaskEvent]] = {}
+        for pos in range(0, len(ids), FLOW_SLICE):
+            with self._lock:
+                nodes = self._graph.nodes
+                for node_id in ids[pos : pos + FLOW_SLICE]:
+                    if (node := nodes.get(node_id)) is not None:
+                        found[node_id] = list(node.events)
+        return found
 
     def _page_of_roots(
         self,

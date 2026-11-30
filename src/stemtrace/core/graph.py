@@ -76,6 +76,8 @@ _HEADER_REASONS: dict[TaskState, tuple[int, ChordNotRunReason]] = {
     TaskState.REVOKED: (2, "header_revoked"),
     TaskState.IGNORED: (1, "header_ignored"),
 }
+# The states whose events ``chord_not_run_reasons`` reads (the only ones it ranks).
+CHORD_HEADER_STATES: frozenset[TaskState] = frozenset(_HEADER_REASONS)
 
 
 class NodeType(str, Enum):
@@ -2625,8 +2627,44 @@ class TaskGraph(BaseModel):
         return list(tally.counted()) if tally is not None else []
 
 
+class FlowView(NamedTuple):
+    """A cheap, unchanging copy of a node for reading a flow, several times cheaper than a ``TaskNode``."""
+
+    task_id: str
+    name: str
+    state: TaskState
+    node_type: NodeType
+    group_id: str | None
+    chord_id: str | None
+    children: tuple[str, ...]
+    events: tuple[TaskEvent, ...]
+
+
+_new_view = tuple.__new__  # skips the NamedTuple's Python-level ``__new__``
+
+# What ``flow_summary``, ``member_row_ends`` and ``chord_not_run_reasons`` read of a node.
+FlowNode = TaskNode | FlowView
+
+
+def flow_view(node: TaskNode, *, with_events: bool = False) -> FlowView:
+    """Copy what a flow summary reads of ``node``; ``events`` stay empty unless asked."""
+    return _new_view(
+        FlowView,
+        (
+            node.task_id,
+            node.name,
+            node.state,
+            node.node_type,
+            node.group_id,
+            node.chord_id,
+            tuple(node.children),
+            tuple(node.events) if with_events else (),
+        ),
+    )
+
+
 def chord_not_run_reasons(
-    nodes: Mapping[str, TaskNode],
+    nodes: Mapping[str, FlowNode],
 ) -> dict[str, ChordNotRunReason]:
     """Why each chord's callback hasn't run, by CHORD node ID.
 
@@ -2706,8 +2744,8 @@ class FlowSummary(BaseModel):
 
 
 def member_row_ends(
-    nodes: Mapping[str, TaskNode], root_id: str
-) -> list[TaskNode] | None:
+    nodes: Mapping[str, FlowNode], root_id: str
+) -> list[FlowNode] | None:
     """The last task of each member of a container root; None for a TASK root.
 
     Mirrors the flow page's ``layoutFlow`` (``partsOf``, ``rowFrom``): a member is a
@@ -2722,7 +2760,7 @@ def member_row_ends(
         root.node_type == NodeType.CHORD and root.chord_id in root.children
     )
     callback = root.chord_id if is_callback_child else None
-    ends: list[TaskNode] = []
+    ends: list[FlowNode] = []
     for head in root.children:
         if head in (root_id, callback) or head not in nodes:
             continue
@@ -2761,9 +2799,9 @@ def shared_last_segment(names: Iterable[str]) -> str | None:
 
 
 def flow_summary(
-    nodes: Mapping[str, TaskNode],
+    nodes: Mapping[str, FlowNode],
     root_id: str,
-    row_ends: list[TaskNode] | None = None,
+    row_ends: list[FlowNode] | None = None,
 ) -> FlowSummary:
     """Summarize the flow rooted at ``root_id``; ``nodes`` must hold its whole graph.
 

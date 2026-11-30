@@ -1439,8 +1439,8 @@ def _add_graph_routes(
         task_names = await _filter_task_names(store, group_of, task_group, tag)
         anomalies = (await evaluator.evaluate()).anomalies
 
-        # Roots plus the children the response reads, and each flow's summary,
-        # from one snapshot
+        # Roots plus the children the response reads, and each flow's summary;
+        # a flow is copied in short holds, so it is not one instant (see ``_read_flow``)
         def build() -> Response:
             """Scan the store, name flows and encode the page (runs in a worker thread)."""
             page = store.get_root_flows(
