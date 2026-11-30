@@ -2628,7 +2628,7 @@ class TaskGraph(BaseModel):
 
 
 class FlowView(NamedTuple):
-    """A cheap, unchanging copy of a node for reading a flow (a ``TaskNode`` costs ~10x more)."""
+    """A cheap, unchanging copy of a node for reading a flow, several times cheaper than a ``TaskNode``."""
 
     task_id: str
     name: str
