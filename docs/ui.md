@@ -36,6 +36,9 @@ Every page sits in the same frame:
   is 6h and isn't written to the URL; the others are the `range` URL parameter. Links to
   Executions from the sidebar, the Overview and the other pages keep the range you picked. On
   Executions, dates you set in the filter replace the range.
+- **Times.** Every time the dashboard shows is UTC. A panel or card that shows clock times names
+  the zone once, beside its title, and the individual times don't repeat it. The Executions time
+  filter reads its dates as UTC days.
 - **Connection status.** **Live** means the browser has a WebSocket to the server, so the task
   and flow lists refresh on events. **Polling** means no WebSocket: those lists refresh every
   5 seconds. **Connecting**, **Offline** (the server is unreachable) and **Unauthorized** (your
@@ -189,8 +192,9 @@ so color isn't the only signal.
 
 ### Triage panel
 
-The triage panel opens over the Overview from the right (a full-screen sheet below 900 px) and
-doesn't move the page. It holds a stack of entries: runs of a bar, a span, a tile or a task name; an
+The triage panel opens from the right (a full-screen sheet below 900 px). From 1280 px wide, the
+page narrows beside it, so the tiles and the chart stay in reach; below that, and while the panel
+is expanded, it covers the page. It holds a stack of entries: runs of a bar, a span, a tile or a task name; an
 exception class; an anomaly; a worker; a task group; and a task. A row in an entry opens
 the next entry on top of it.
 
@@ -324,14 +328,17 @@ One flow as a diagram and a timeline.
 exception and keyword arguments of the task you chose. The page works out the summary line
 itself, because this endpoint doesn't send `flow`.
 
-- **Header.** The root's short name, the flow's worst state and the summary. **Jump to failure**
+- **Header.** The title the Flows list shows for the root ("Chord of 12 fetch"; a task root shows
+  its short name), the flow's worst state and the summary. **Jump to failure**
   chooses the first task that failed and scrolls to it (it's disabled when no task failed). The
   zoom buttons step from 100% to 140%, and **Fit** shows the diagram at its default size.
 - **Diagram.** Tasks run left to right. The tasks that a task started stack to its right. A group
   or chord is a container with one track for each member. A chord's callback follows the
   container. When a chord's callback didn't run, a box says why, for example
   "Chord header failed: 1 of 48 tasks failed". A container of more than 12 members shows the first
-  3, the failed ones and a **+N more** block; select the block to expand it. A task block outside a
+  3, the failed ones and a **+N more** block with one tag for each state the hidden members are in
+  (an icon and a count); select the block to expand it. A `celery.chord_unlock` task of a chord is
+  drawn with the members but isn't counted as one, and it stays visible when the chord is collapsed. A task block outside a
   container shows its state as an icon, its name, and a second line with the exception class of
   a failure and the runtime (a running, pending or received task with no runtime yet says so); a member of a
   container shows its icon, name and runtime. When every row of a
