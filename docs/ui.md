@@ -36,9 +36,11 @@ Every page sits in the same frame:
   is 6h and isn't written to the URL; the others are the `range` URL parameter. Links to
   Executions from the sidebar, the Overview and the other pages keep the range you picked. On
   Executions, dates you set in the filter replace the range.
-- **Times.** Every time the dashboard shows is UTC. A panel or card that shows clock times names
-  the zone once, beside its title, and the individual times don't repeat it. The Executions time
-  filter reads its dates as UTC days.
+- **Times.** Every time the dashboard shows is UTC. A panel that shows several clock times names
+  the zone once, beside its title; a panel that shows one time names it on that value. An age
+  older than 24 hours reads as a UTC date, such as `Oct 17, 2026`, and an age column doesn't
+  repeat the zone. The Executions time filter reads its dates as UTC days, and its **From (UTC)**
+  and **To (UTC)** fields say so.
 - **Connection status.** **Live** means the browser has a WebSocket to the server, so the task
   and flow lists refresh on events. **Polling** means no WebSocket: those lists refresh every
   5 seconds. **Connecting**, **Offline** (the server is unreachable) and **Unauthorized** (your
@@ -337,7 +339,9 @@ itself, because this endpoint doesn't send `flow`.
   container. When a chord's callback didn't run, a box says why, for example
   "Chord header failed: 1 of 48 tasks failed". A container of more than 12 members shows the first
   3, the failed ones and a **+N more** block with one tag for each state the hidden members are in
-  (an icon and a count); select the block to expand it. A `celery.chord_unlock` task of a chord is
+  (an icon and a count), most severe first: failure, rejected, revoked, retry, running, pending,
+  then success. A tag with no room is left out, so it is the least severe; select the block to
+  expand it. A `celery.chord_unlock` task of a chord is
   drawn with the members but isn't counted as one, and it stays visible when the chord is collapsed. A task block outside a
   container shows its state as an icon, its name, and a second line with the exception class of
   a failure and the runtime (a running, pending or received task with no runtime yet says so); a member of a
@@ -351,7 +355,8 @@ itself, because this endpoint doesn't send `flow`.
   arguments, and **Open full detail**. For a group or chord: members, callback and duration.
 - **Timeline.** A row for each task on a shared time axis. A grey lead-in is the queue wait, a
   dotted lead-in is a countdown or ETA, and an outlined bar is on the critical path. Bars of
-  running tasks grow every second. A collapsed container is one row for its hidden members. A bar
+  running tasks grow every second. A collapsed container is one row for its hidden members, with the same tags after its
+  **+N more** label. A bar
   that runs past the end of the axis is cut with a slash and
   says how long it has run. A row chooses its task and scrolls the diagram to it.
 
