@@ -59,7 +59,7 @@ export function WorkerStrip({
                 type="button"
                 {...openerProps(panel, { kind: 'worker', id: hostname })}
                 className={clsx(
-                  'worker-cell relative flex min-w-0 flex-col items-start gap-1 px-4 py-3 text-left hover:bg-hover data-[on]:outline-2 data-[on]:-outline-offset-2 data-[on]:outline-ink',
+                  'worker-cell relative flex min-w-0 flex-col items-start gap-1 px-4 py-3 text-left hover:bg-hover',
                   offline && 'bg-[color-mix(in_srgb,var(--failure)_8%,var(--surface))]',
                 )}
               >
