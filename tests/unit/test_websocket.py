@@ -440,6 +440,22 @@ class TestOverlappingLifespans:
             _run_in_new_loop(next_one())
         assert [r for r in caplog.records if r.levelno == logging.WARNING] == []
 
+    def test_failed_startup_without_a_consumer_stops_the_loop(self) -> None:
+        ext = StemtraceExtension(
+            broker_url="memory://", embedded_consumer=False, serve_ui=False
+        )
+        probe = _Starts(fail=True)
+        ext._inspect_probe = probe  # type: ignore[assignment]  # start/stop only
+
+        async def failing() -> None:
+            async with ext.lifespan(FastAPI()):
+                pass
+
+        with pytest.raises(RuntimeError, match="probe down"):
+            _run_in_new_loop(failing())
+        assert not ext.ws_manager.is_broadcasting
+        assert probe.stops == 1
+
     @pytest.mark.asyncio
     async def test_start_twice_keeps_the_first_loop_task(
         self, ws_manager: WebSocketManager
