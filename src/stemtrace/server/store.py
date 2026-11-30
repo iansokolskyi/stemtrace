@@ -1575,12 +1575,13 @@ class GraphStore:
             deferred: list[Sequence[str]] = []
             with self._lock:
                 get = self._graph.nodes.get
-                copied = 0
-                while todo and copied < FLOW_SLICE:
+                read = 0
+                # A missing (evicted) ID counts too, or one hold could drain a whole flow
+                while todo and read < FLOW_SLICE:
+                    read += 1
                     node = get(todo.popleft())
                     if node is None:
                         continue
-                    copied += 1
                     node_id = node.task_id
                     children = node.children
                     if node_id in full:
