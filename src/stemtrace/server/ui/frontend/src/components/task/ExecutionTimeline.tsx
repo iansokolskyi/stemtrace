@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import { type ReactElement, useMemo, useState } from 'react'
 import type { TaskEvent } from '@/api/client'
 import { buildSegments, effectiveTimes, sortEventsChronologically } from '@/utils/events'
-import { formatSpan, formatTime } from '@/utils/format'
+import { formatSpan } from '@/utils/format'
 import { Panel } from './Panel'
 import { stateFill } from './stateFill'
 
@@ -39,8 +39,9 @@ export function ExecutionTimeline({ events }: { events: TaskEvent[] }): ReactEle
           ))}
         </div>
         <div className="mt-1.5 flex justify-between text-small text-muted">
-          <span>{formatTime(iso(times[0]))}</span>
-          <span>{formatTime(iso(times[times.length - 1]))}</span>
+          <span>{iso(times[0]).slice(11, 19)}</span>
+          {/* The end names the zone once, so the bar never reads as local time */}
+          <span>{iso(times[times.length - 1]).slice(11, 19)} UTC</span>
         </div>
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-small">
           {segments.map((segment, i) => (
