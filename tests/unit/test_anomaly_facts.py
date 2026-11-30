@@ -158,3 +158,18 @@ def test_classifier_facts_list_each_pending_task_once_and_keep_it_as_a_link() ->
     assert sorted(p.task_id for p in facts.pending) == ["p1", "p2"]
     assert sorted(link.task_id for link in facts.links) == ["p1", "p2", "r1"]
     assert [n.task_id for n in facts.nodes] == ["s1"]
+
+
+def test_rule_b_uses_a_descendants_newest_event_not_its_state_since() -> None:
+    parent = task_event("P", TaskState.STARTED, 0, name="app.parent", host="w@a")
+    # C's state-deciding event is the retry-1 STARTED stamped 10 (a skewed
+    # clock), while its newest event is at 200.
+    child = [
+        task_event("C", TaskState.STARTED, 10, host="w@a", parent="P"),
+        task_event("C", TaskState.STARTED, 200, host="w@a", parent="P"),
+        task_event("C", TaskState.STARTED, 10, host="w@a", parent="P", retries=1),
+    ]
+
+    report = classify([parent, *child], now=500, settings=SMALL)
+
+    assert list(report.anomalies) == ["C"]
