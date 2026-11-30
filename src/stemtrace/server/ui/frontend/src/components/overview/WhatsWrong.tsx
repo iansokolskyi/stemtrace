@@ -151,7 +151,7 @@ export function WhatsWrong({
               </div>
             )}
           </div>
-          {anomalies && hasAnomalies && <AnomalyList anomalies={anomalies} />}
+          {anomalies && hasAnomalies && <AnomalyList anomalies={anomalies} stale={stale} />}
         </div>
       )}
     </section>

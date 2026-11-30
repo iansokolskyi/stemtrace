@@ -29,7 +29,11 @@ const AFTER_RETRIES = { timeout: 20_000 }
 async function open(
   page: Page,
   shape: (page: Page) => Promise<unknown>,
-  { clock = false, loginPath = false }: { clock?: boolean; loginPath?: boolean } = {},
+  {
+    clock = false,
+    loginPath = false,
+    anomalies = [],
+  }: { clock?: boolean; loginPath?: boolean; anomalies?: ReturnType<typeof createAnomaly>[] } = {},
 ): Promise<void> {
   await page.routeWebSocket(/\/ws$/, () => {})
   if (clock) await page.clock.install({ time: NOW })
@@ -42,6 +46,7 @@ async function open(
   }
   const api = await setupMockApi(page)
   api.clearTasks()
+  if (anomalies.length > 0) api.setAnomalies(anomalies)
   await mockOverview(page, spikeScenario(NOW.getTime()))
   await shape(page)
   await page.goto('/')

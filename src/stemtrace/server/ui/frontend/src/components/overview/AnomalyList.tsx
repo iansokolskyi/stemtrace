@@ -16,7 +16,14 @@ const SHOWN = 5
  * The anomalies half of "What's wrong": the fleet item first, then the oldest items, each opening
  * in the triage panel. More than `SHOWN` end in a button that opens the full list.
  */
-export function AnomalyList({ anomalies }: { anomalies: OverviewAnomalies }): ReactElement {
+export function AnomalyList({
+  anomalies,
+  stale,
+}: {
+  anomalies: OverviewAnomalies
+  /** A refresh failed with earlier data held: the count is not current, so it is hidden. */
+  stale: boolean
+}): ReactElement {
   const panel = usePanel()
   const rows: Anomaly[] = [...(anomalies.fleet ? [anomalies.fleet] : []), ...anomalies.items]
   return (
@@ -24,7 +31,11 @@ export function AnomalyList({ anomalies }: { anomalies: OverviewAnomalies }): Re
       className="min-w-0 border-t border-rule min-[1560px]:border-t-0 min-[1560px]:border-l"
       data-testid="overview-anomalies"
     >
-      <SubHeading title="Anomalies" count={anomalies.total} testId="anomalies-count" />
+      <SubHeading
+        title="Anomalies"
+        count={stale ? undefined : anomalies.total}
+        testId="anomalies-count"
+      />
       <ul className="m-0 list-none p-0">
         {rows.slice(0, SHOWN).map((anomaly) => (
           <li
