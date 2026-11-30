@@ -55,6 +55,11 @@ test.describe('Flows list titles', () => {
     await expect(titleOf(rows(page).first())).toHaveText('Group of 2 tasks')
   })
 
+  test('an empty member name reads "Group of 2 tasks", never a blank', async ({ page }) => {
+    await openList(page, [container(2, '')])
+    await expect(titleOf(rows(page).first())).toHaveText('Group of 2 tasks')
+  })
+
   test('row 5: the count the server sends for a nested header is shown as sent', async ({
     page,
   }) => {

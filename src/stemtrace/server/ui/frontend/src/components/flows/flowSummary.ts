@@ -26,7 +26,7 @@ export function flowRowTitle(graph: GraphNode): string {
   if ((graph.node_type !== 'GROUP' && graph.node_type !== 'CHORD') || count == null) {
     return flowTitle(graph.name)
   }
-  return containerTitle(graph.node_type, count, graph.flow?.member_name ?? null)
+  return containerTitle(graph.node_type, count, graph.flow?.member_name || null)
 }
 
 /** One fact about a flow, drawn as a tag: `50 tasks`, `3 failed` or `Callback not run`. */

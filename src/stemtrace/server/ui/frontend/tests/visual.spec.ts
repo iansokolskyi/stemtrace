@@ -586,30 +586,31 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 // The Flows list titles: a chord with a shared name, a group of mixed names, an empty group and a
-// task root, then a long name at 400 px.
+// task root, then a long name at 400 px. A container root is named `chord` or `group`, as a real
+// server sends it.
 const TITLE_ROOTS: ListRoot[] = [
   {
     id: 'r1',
-    name: 'billing.invoices.close_month',
+    name: 'chord',
     type: 'CHORD',
     members: { member_count: 12, member_name: 'fetch' },
   },
   {
     id: 'r2',
-    name: 'search.reindex.rebuild_all',
+    name: 'group',
     type: 'GROUP',
     members: { member_count: 2, member_name: null },
   },
   {
     id: 'r3',
-    name: 'media.thumbs.resize_all',
+    name: 'group',
     type: 'GROUP',
     members: { member_count: 0, member_name: null },
   },
   { id: 'r4', name: 'reports.digest.build_digest', type: 'TASK' },
   {
     id: 'r5',
-    name: 'ops.bulk.run',
+    name: 'chord',
     type: 'CHORD',
     members: { member_count: 7, member_name: 'process_the_very_long_named_member_task_for_ever' },
   },
