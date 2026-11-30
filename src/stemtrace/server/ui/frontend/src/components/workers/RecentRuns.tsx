@@ -76,6 +76,7 @@ export function RecentRuns({ runs: held, view }: RecentRunsProps): ReactElement 
                           to="/tasks/$taskId"
                           params={{ taskId: run.task_id }}
                           aria-label={run.name}
+                          title={run.name}
                           className="block after:absolute after:inset-0"
                         >
                           <TaskName name={run.name} />

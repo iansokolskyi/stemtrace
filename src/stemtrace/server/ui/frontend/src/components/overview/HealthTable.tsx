@@ -189,6 +189,7 @@ export function HealthTable({
                                   kind: 'runs',
                                   id: encodeScope({ kind: 'name', name: task.name, within }),
                                 })}
+                                title={task.name}
                                 className="max-w-[360px] text-left after:absolute after:inset-0"
                               >
                                 <TaskName name={task.name} />

@@ -164,6 +164,7 @@ function RegisteredTasks({ tasks }: { tasks: string[] }) {
                       to="/executions"
                       search={{ name_exact: name, ...carried }}
                       aria-label={name}
+                      title={name}
                       className="block max-w-[420px] after:absolute after:inset-0"
                     >
                       <TaskName name={name} />

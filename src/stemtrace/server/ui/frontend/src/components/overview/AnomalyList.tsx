@@ -53,6 +53,7 @@ export function AnomalyList({
               <button
                 type="button"
                 {...openerProps(panel, { kind: 'anomaly', id: anomalyEntryId(anomaly) })}
+                title={anomaly.name ?? undefined}
                 className="block max-w-full text-left after:absolute after:inset-0"
               >
                 {anomaly.name ? (

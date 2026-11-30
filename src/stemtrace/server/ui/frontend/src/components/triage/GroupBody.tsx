@@ -70,6 +70,7 @@ export function GroupBody({ id, data }: { id: string; data: PanelData }): ReactE
                           id: encodeScope({ kind: 'name', name: task.name, within: data.within }),
                         })
                       }
+                      title={task.name}
                       className="block max-w-full text-left after:absolute after:inset-0"
                     >
                       <TaskName name={task.name} />

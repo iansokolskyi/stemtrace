@@ -53,6 +53,7 @@ export function AnomalyBody({ id, data }: { id: string; data: PanelData }): Reac
                 <button
                   type="button"
                   onClick={() => panel.push({ kind: 'anomaly', id: anomalyEntryId(anomaly) })}
+                  title={anomaly.name ?? undefined}
                   className="block max-w-full text-left after:absolute after:inset-0"
                 >
                   {anomaly.name ? (

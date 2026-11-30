@@ -150,6 +150,7 @@ function RegistryPage() {
                         to="/executions"
                         search={{ name_exact: task.name, ...carried }}
                         aria-label={task.name}
+                        title={task.name}
                         className="block max-w-[46ch] after:absolute after:inset-0"
                       >
                         <TaskName name={task.name} />

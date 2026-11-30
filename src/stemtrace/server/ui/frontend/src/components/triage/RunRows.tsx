@@ -52,6 +52,7 @@ function RunRow({ run, sort }: { run: ExecutionRow; sort?: RunSort }): ReactElem
         <button
           type="button"
           onClick={() => panel.push({ kind: 'task', id: run.task_id })}
+          title={run.name}
           className="block max-w-full text-left after:absolute after:inset-0"
         >
           <TaskName name={run.name} />
