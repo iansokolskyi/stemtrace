@@ -246,7 +246,7 @@ export function FlowPage({ nodes, rootId, view }: FlowPageProps): ReactElement {
               </button>
               <button
                 type="button"
-                className={`${BUTTON} min-w-[52px] justify-center rounded-none`}
+                className={`${BUTTON} min-w-[52px] justify-center rounded-none aria-pressed:bg-ink aria-pressed:text-on-ink aria-pressed:hover:bg-ink`}
                 aria-pressed={zoom === null}
                 title="Show the graph at its natural size"
                 onClick={() => {
