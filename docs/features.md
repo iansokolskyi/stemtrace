@@ -124,7 +124,7 @@ pages work even if the server missed `worker_ready` events.
   nodename (an old worker) counts for no worker. Both times come from the worker host's clock.
   Limitations:
   - The number can read high. A run whose final event never reached the server, for example after
-    a `kill -9`, stays `STARTED` and counts until a new `worker_ready` for that nodename.
+    a `kill -9` or a publish that failed while the broker was unreachable, stays `STARTED` and counts until a new `worker_ready` for that nodename.
   - The number can read low. A task whose `STARTED` event the server never received has no
     record (on RabbitMQ: events sent before the server's queue existed or older than its TTL; on Redis: events past the stream's retention), and when the server
     drops the oldest flows at its node limit, their running tasks stop counting.
