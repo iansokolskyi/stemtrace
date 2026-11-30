@@ -359,6 +359,55 @@ class TestSecondLifespan:
         assert ws.send_text.await_count == 0
 
 
+class TestOverlappingLifespans:
+    """A second lifespan on one manager logs one warning and leaves the first running."""
+
+    def test_second_overlapping_lifespan_warns_once_and_keeps_first_target(
+        self, sample_event: TaskEvent, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ext = StemtraceExtension(
+            broker_url="memory://", embedded_consumer=False, serve_ui=False
+        )
+        app = FastAPI()
+        ws = _fake_ws()
+
+        async def scenario() -> None:
+            await ext.ws_manager.connect(ws)
+            async with ext.lifespan(app):
+                first_target = ext.ws_manager._target
+                async with ext.lifespan(app):
+                    assert ext.ws_manager._target is first_target
+                # The inner exit must leave the outer's loop running.
+                assert ext.ws_manager._target is first_target
+                ext.ws_manager.queue_event(sample_event)
+                await _wait_for_send(ws)
+            assert ext.ws_manager._target is None
+
+        with caplog.at_level(logging.WARNING, logger="stemtrace.server.websocket"):
+            _run_in_new_loop(scenario())
+
+        warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+        assert [r.getMessage() for r in warnings] == [
+            "WebSocket broadcast loop already running; keeping the first one"
+        ]
+        assert ws.send_text.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_start_twice_keeps_the_first_loop_task(
+        self, ws_manager: WebSocketManager
+    ) -> None:
+        await ws_manager.start_broadcast_loop()
+        first_task = ws_manager._broadcast_task
+        await ws_manager.start_broadcast_loop()
+        try:
+            assert ws_manager._broadcast_task is first_task
+            assert first_task is not None
+            assert not first_task.done()
+        finally:
+            await ws_manager.stop_broadcast_loop()
+        assert first_task.done()
+
+
 class _FlakyManager(WebSocketManager):
     """Raises from broadcast() for the first ``failures`` events."""
 

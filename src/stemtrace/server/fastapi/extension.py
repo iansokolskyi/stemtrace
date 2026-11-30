@@ -288,6 +288,7 @@ class StemtraceExtension:
 
         @asynccontextmanager
         async def _wrapped(app: Any) -> AsyncIterator[Any]:
+            owns_loop = not self._ws_manager.is_broadcasting
             await self._ws_manager.start_broadcast_loop()
             if self._consumer is not None:
                 self._consumer.start()
@@ -299,7 +300,8 @@ class StemtraceExtension:
                 self._inspect_probe.stop()
                 if self._consumer is not None:
                     self._consumer.stop()
-                await self._ws_manager.stop_broadcast_loop()
+                if owns_loop:  # a second lifespan must not stop the first one's loop
+                    await self._ws_manager.stop_broadcast_loop()
 
         return _wrapped
 

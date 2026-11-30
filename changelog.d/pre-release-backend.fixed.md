@@ -1,0 +1,1 @@
+- Starting a second lifespan on the same `StemtraceExtension` while the first runs now logs one warning and keeps the first lifespan's WebSocket broadcast loop. Before, the second start replaced the loop and the second stop cleared it, so the first lifespan's clients stopped receiving live events.

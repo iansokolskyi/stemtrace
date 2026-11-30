@@ -54,6 +54,11 @@ class WebSocketManager:
         return self._target[0] if self._target else None
 
     @property
+    def is_broadcasting(self) -> bool:
+        """Whether a broadcast loop is running."""
+        return self._target is not None
+
+    @property
     def connection_count(self) -> int:
         """Number of active connections."""
         return len(self._connections)
@@ -110,7 +115,16 @@ class WebSocketManager:
                 await websocket.receive_text()
 
     async def start_broadcast_loop(self) -> None:
-        """Start background task. Call during lifespan startup."""
+        """Start background task. Call during lifespan startup.
+
+        If a loop is already running, logs one warning and keeps it; only the
+        caller that saw ``is_broadcasting`` false may call ``stop_broadcast_loop``.
+        """
+        if self._target is not None:
+            logger.warning(
+                "WebSocket broadcast loop already running; keeping the first one"
+            )
+            return
         queue: asyncio.Queue[TaskEvent] = asyncio.Queue()
         self._target = (asyncio.get_running_loop(), queue)
         self._broadcast_task = asyncio.create_task(self._broadcast_loop(queue))
