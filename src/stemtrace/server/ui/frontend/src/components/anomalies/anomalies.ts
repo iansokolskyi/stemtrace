@@ -80,7 +80,7 @@ export function explain(anomaly: Anomaly): string {
     }
     case 'unregistered': {
       const base = `${tasks(anomaly.task_count)} pending; no online worker registers this name`
-      return anomaly.similar_name ? `${base} (renamed from ${anomaly.similar_name}?).` : `${base}.`
+      return anomaly.similar_name ? `${base}. Similar to ${anomaly.similar_name}.` : `${base}.`
     }
     case 'no_workers_online':
       return `${tasks(anomaly.task_count)} waiting and no worker is online to run them.`
