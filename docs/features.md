@@ -64,6 +64,8 @@ What stemtrace records about your Celery tasks, and what the dashboard shows.
 stemtrace uses **Celery inspect** on demand to populate workers and registered tasks, so those
 pages work even if the server missed `worker_ready` events.
 
+Loading the Workers page, the Registry page or the anomalies list triggers an inspect. Loading the tasks list, the graphs list, a graph or a task's detail doesn't.
+
 - The server also runs inspect in the background, without a page load: once when it starts
   (`stemtrace server` and `StemtraceExtension`), and when it learns a worker nodename it didn't
   have: a `worker_ready` event, the first task event from a nodename that never registered, or an
@@ -360,7 +362,7 @@ Limitations:
   tell which start goes with which end. That happens when Celery delivers a finished attempt to
   the same worker again (a Redis visibility-timeout redelivery), or announces REVOKED for a run
   that already finished (`revoke(terminate=True)`). While the run delivered again is still
-  running, its runtime can be wrong until it ends. If Celery then retries that attempt,
+  running on that worker, both fields are empty, so the task adds no runtime sample. If Celery then retries that attempt,
   `total_runtime_ms` can leave out the runs before the retry. Workers up to 0.4.0 send no `hostname`, so
   their events are paired as before.
 - Workers up to 0.4.0 send no `hostname`, and the main-process FAILURE of workers up to 0.4.1

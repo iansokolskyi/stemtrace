@@ -358,11 +358,26 @@ def queue_wait_ms(
     return _ms(min(started) - wait_from)
 
 
+def _redelivery_in_flight(events: list[TaskEvent], final: TaskEvent) -> bool:
+    """Whether a STARTED stamped after ``final`` is from its worker and attempt.
+
+    One worker's clock orders them, so that run was delivered again after the
+    final event and is still going: there is no finished run to read yet.
+    """
+    return final.hostname is not None and any(
+        e.state == TaskState.STARTED
+        and _run_key(e) == _run_key(final)
+        and e.timestamp > final.timestamp
+        for e in events
+    )
+
+
 def _runs(events: list[TaskEvent]) -> list[tuple[TaskEvent, TaskEvent]] | None:
     """Pair each run's STARTED with the RETRY or final event that ended it.
 
     Runs are read on one worker's clock (see ``_run_start``). None unless the
-    task finished and its last run's STARTED is from the final event's attempt.
+    task finished, its last run's STARTED is from the final event's attempt and
+    no newer STARTED of the final event's worker and attempt is in flight.
     """
     # A terminal before the final event closes its worker's latest unfinished
     # run, so a same-worker redelivery gives None; without a worker the runs
@@ -372,7 +387,11 @@ def _runs(events: list[TaskEvent]) -> list[tuple[TaskEvent, TaskEvent]] | None:
     # app/task.py Task._get_request is an empty default) and can be any
     # attempt's; this release's workers fill it in (signals._failed_request).
     final = max(events, key=precedence, default=None)
-    if final is None or final.state not in TERMINAL_STATES:
+    if (
+        final is None
+        or final.state not in TERMINAL_STATES
+        or _redelivery_in_flight(events, final)
+    ):
         return None
     ordered = sorted(
         (e for e in events if e is not final and e.state != TaskState.PENDING),
