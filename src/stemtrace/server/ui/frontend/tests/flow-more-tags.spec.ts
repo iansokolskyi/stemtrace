@@ -40,9 +40,9 @@ async function tagsOf(scope: Locator): Promise<string[]> {
 const MIXED = { 6: 'STARTED', 8: 'STARTED', 10: 'REVOKED' }
 
 for (const [name, states, expected] of [
-  ['mixed states', MIXED, ['SUCCESS:9', 'STARTED:2', 'REVOKED:1']],
+  ['mixed states', MIXED, ['REVOKED:1', 'STARTED:2', 'SUCCESS:9']],
   ['all succeeded', {}, ['SUCCESS:12']],
-  ['one running among successes', { 5: 'STARTED' }, ['SUCCESS:11', 'STARTED:1']],
+  ['one running among successes', { 5: 'STARTED' }, ['STARTED:1', 'SUCCESS:11']],
 ] as const) {
   test.describe(name, () => {
     test('the Timeline row has one tag per hidden state, counts only', async ({ page }) => {
@@ -129,3 +129,18 @@ for (const [name, states, width] of [
     }
   })
 }
+
+// Hidden members in every state: the most severe tags come first, so a tag with no room is the
+// least severe, and the block still says how many are hidden
+test('tags run most severe first and a cut tag is the least severe', async ({ page }) => {
+  // Members 0-2 stay visible; 3-14 are hidden
+  const states = { 3: 'REVOKED', 4: 'RETRY', 5: 'RETRY', 6: 'STARTED', 7: 'PENDING' }
+  const order = ['REVOKED:1', 'RETRY:2', 'STARTED:1', 'PENDING:1', 'SUCCESS:7']
+  await openFlow(page, { root_id: 'g', nodes: group(15, states, 'GROUP') })
+  for (const scope of [block(page), ganttRow(page)]) {
+    const drawn = await tagsOf(scope)
+    expect(drawn.length).toBeGreaterThan(0)
+    expect(drawn).toEqual(order.slice(0, drawn.length))
+  }
+  await expect(block(page)).toContainText('+12 more')
+})

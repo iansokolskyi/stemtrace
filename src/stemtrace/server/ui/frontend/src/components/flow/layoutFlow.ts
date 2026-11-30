@@ -101,7 +101,7 @@ export interface PlacedMore {
   summary: string
   /** The same, one part per state (`more` only). */
   summaryParts: string[]
-  /** One entry per hidden state, most common first (`more` only): the block's and the row's tags. */
+  /** One entry per hidden state, most severe first (`more` only): the block's and the row's tags. */
   stateCounts: StateCount[]
   seq: number
 }
@@ -202,6 +202,24 @@ export function countStates(states: readonly string[]): StateCount[] {
   const counts = new Map<string, number>()
   for (const state of states) counts.set(state, (counts.get(state) ?? 0) + 1)
   return [...counts].map(([state, count]) => ({ state, count })).sort((a, b) => b.count - a.count)
+}
+
+/** Most severe first; a state not listed (ignored, unknown) sorts with pending. */
+const SEVERITY = ['FAILURE', 'REJECTED', 'REVOKED', 'RETRY', 'STARTED', 'PENDING', 'SUCCESS']
+
+const severityOf = (state: string): number => {
+  const rank = SEVERITY.indexOf(state)
+  return rank < 0 ? SEVERITY.indexOf('PENDING') : rank
+}
+
+/**
+ * The states of a "+N more" block's hidden members, most severe first (then most common), so a
+ * tag that has no room is the least severe one.
+ */
+export function tagStates(states: readonly string[]): StateCount[] {
+  return countStates(states).sort(
+    (a, b) => severityOf(a.state) - severityOf(b.state) || b.count - a.count,
+  )
 }
 
 /** "all succeeded", or "47 succeeded, 1 failed": the parts in one string, for a screen reader. */
@@ -537,7 +555,7 @@ export function layoutFlow(
           hiddenIds: item.more.flat(),
           summary: describeStates(states),
           summaryParts: describeStateParts(states),
-          stateCounts: countStates(states),
+          stateCounts: tagStates(states),
           seq: seq++,
         })
       } else {
