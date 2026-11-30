@@ -325,14 +325,16 @@ test.describe('p95 tiles', () => {
     [0, 3, 'ok'],
     [1, 3, 'ok'],
     [0, 0, 'ok'],
-    [0, 80, 'ok'],
+    [0, 49, 'ok'],
+    [0, 50, 'warn'],
+    [0, 80, 'warn'],
     [100, 160, 'warn'],
     [100, 150, 'warn'],
     [20, 60, 'ok'],
     [100, 149, 'ok'],
-    // A fall is never flagged, and a rise from a 0 baseline has no ratio to grade
+    // A fall is never flagged; a rise of 50 ms or more from a 0 baseline is "Above baseline"
     [200, 100, 'ok'],
-    [0, 500, 'ok'],
+    [0, 500, 'warn'],
   ] as const
   for (const [baseline, value, grade] of FLOOR) {
     test(`p95 runtime ${value}ms against ${baseline}ms is ${grade}`, async ({ page }) => {
@@ -345,7 +347,11 @@ test.describe('p95 tiles', () => {
       if (grade === 'ok' && value >= baseline) {
         await expect(t.locator('[title*="baseline"]')).toHaveCount(0)
       }
-      if (grade === 'warn') await expect(t.locator('[title^="Above baseline"]')).toHaveCount(1)
+      if (grade === 'warn') {
+        // From a 0 baseline there is no ratio: the note says Above baseline, the tooltip why
+        const hint = baseline === 0 ? 'The earlier window had none.' : /^Above baseline/
+        await expect(t.getByTitle(hint)).toHaveCount(1)
+      }
     })
   }
 
@@ -358,6 +364,15 @@ test.describe('p95 tiles', () => {
     })
     const note = tile(page, /^Runs per min/).locator('[title="Below baseline: \u221231%"]')
     await expect(note).toHaveText('\u221231%')
+  })
+
+  test('Failure rate with a 0 baseline says Above baseline, not a lone New', async ({ page }) => {
+    await openOverview(page, (s) => {
+      s.overview.failure_rate = [0.04, 0]
+    })
+    const rate = tile(page, /^Failure rate/)
+    await expect(rate.getByTitle('The earlier window had none.')).toHaveText('Above baseline')
+    await expect(rate).not.toContainText('New')
   })
 
   test('the tile shows the server window value, not a mean of the bucket p95s', async ({

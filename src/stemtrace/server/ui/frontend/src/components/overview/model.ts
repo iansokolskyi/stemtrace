@@ -63,10 +63,10 @@ export function gradeOf(
   return factor >= warn ? 'warn' : 'ok'
 }
 
-/** The tile's note: how far off its baseline the value is (`+40%`, `2.4×`, `Up from zero`); nothing while in baseline. */
+/** The tile's note: how far off its baseline the value is (`+40%`, `2.4×`, `Above baseline` from a zero one); nothing while in baseline. */
 export function baselineNote(grade: Grade, value: number, baseline: number): string {
   if (grade === 'ok') return ''
-  if (baseline <= 0) return 'Up from zero'
+  if (baseline <= 0) return 'Above baseline'
   const ratio = value / baseline
   const far = ratio >= 2 || ratio <= 0.5
   return far

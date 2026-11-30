@@ -5,9 +5,9 @@ import { baselineHint, baselineNote } from '../src/components/overview/model'
 /** The words on a KPI tile that says how far a value is from the window before it. No browser. */
 
 test.describe('a value with nothing earlier to compare with', () => {
-  test('the note says where it came from, not a lone word', () => {
-    expect(baselineNote('warn', 3, 0)).toBe('Up from zero')
-    expect(baselineNote('bad', 3, 0)).toBe('Up from zero')
+  test('the note says Above baseline, not a lone word', () => {
+    expect(baselineNote('warn', 3, 0)).toBe('Above baseline')
+    expect(baselineNote('bad', 3, 0)).toBe('Above baseline')
   })
 
   test('the tooltip is one sentence, with no label and colon', () => {

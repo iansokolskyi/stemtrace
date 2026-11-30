@@ -111,8 +111,9 @@ has room for six, so on an older server it shrinks to four once.
   the p95 of each chart bucket. The window's value comes from all its runs, not from the buckets.
   A tile compares with the window before it only when both windows have at least 20 samples. Then
   it is flagged at 1.4 times (runtime) or 1.5 times (queue wait) its baseline, and flagged more
-  strongly at 2.5 times or 3 times. A fall isn't flagged, and neither is a rise of less than 50 ms
-  or a baseline of 0 ms, which show **earlier:** with no note. A bucket with no sample breaks the
+  strongly at 2.5 times or 3 times. A fall isn't flagged, and neither is a rise of less than 50 ms,
+  which shows **Earlier** with no note. From a baseline of 0 ms, a rise of 50 ms or more says **Above
+  baseline**. A bucket with no sample breaks the
   sparkline, and a lone bucket is a dot. With fewer samples, or with **All**,
   the tile shows the value and **from N runs**, with no note. With no samples, it says **No data**
   and why. See [Summary endpoints](features.md#summary-endpoints) for which runs are samples.
