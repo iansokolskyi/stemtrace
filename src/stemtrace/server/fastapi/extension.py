@@ -299,6 +299,7 @@ class StemtraceExtension:
                     self._inspect_probe.start()
                 except BaseException:
                     # A failed startup must not leave a dead loop that later lifespans keep
+                    self._inspect_probe.stop()
                     if self._consumer is not None:
                         self._consumer.stop()
                     await self._ws_manager.stop_broadcast_loop()

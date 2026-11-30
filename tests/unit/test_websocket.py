@@ -413,10 +413,9 @@ class TestOverlappingLifespans:
     def test_failed_startup_stops_the_loop_so_the_next_lifespan_starts_its_own(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        ext = StemtraceExtension(
-            broker_url="memory://", embedded_consumer=False, serve_ui=False
-        )
-        probe = _Starts(fail=True)
+        ext = StemtraceExtension(broker_url="memory://", serve_ui=False)
+        consumer, probe = _Starts(), _Starts(fail=True)
+        ext._consumer = consumer  # type: ignore[assignment]  # start/stop only
         ext._inspect_probe = probe  # type: ignore[assignment]  # start/stop only
         app = FastAPI()
 
@@ -427,6 +426,9 @@ class TestOverlappingLifespans:
         with pytest.raises(RuntimeError, match="probe down"):
             _run_in_new_loop(failing())
         assert not ext.ws_manager.is_broadcasting
+        # The consumer that did start is stopped, and the probe is reset for the next start
+        assert (consumer.starts, consumer.stops) == (1, 1)
+        assert probe.stops == 1
 
         probe.fail = False
 
