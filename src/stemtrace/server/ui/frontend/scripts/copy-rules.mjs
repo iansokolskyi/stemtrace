@@ -30,7 +30,7 @@ function decoded(raw) {
     .replace(/\\u\{([0-9a-f]+)\}|\\u([0-9a-f]{4})|\\x([0-9a-f]{2})/gi, (_, a, b, c) =>
       String.fromCodePoint(Number.parseInt(a ?? b ?? c, 16)),
     )
-    .replace(/&#x([0-9a-f]+);|&#(\d+);|&([A-Za-z]+);/g, (m, hex, dec, name) => {
+    .replace(/&#x([0-9a-f]+);|&#(\d+);|&([A-Za-z]+);/gi, (m, hex, dec, name) => {
       if (hex) return String.fromCodePoint(Number.parseInt(hex, 16))
       if (dec) return String.fromCodePoint(Number(dec))
       return ENTITIES[name] ?? m
@@ -83,13 +83,14 @@ class Scanner {
     const bare = where === 'JSX text' ? content.trim() : ''
     const before = this.text.slice(Math.max(0, from - 12), from)
     const after = this.text.slice(to, to + 12)
-    const alone =
-      /^[·•|]$/.test(bare) ||
-      (bare === '/' &&
-        /\{\s*(['"`])\s+\1\s*\}$/.test(before) &&
-        /^\{\s*(['"`])\s+\1\s*\}/.test(after))
+    // A side is spaced by the node's own whitespace or by a `{' '}` sibling (escapes decoded)
+    const spacedBefore = /\s$/.test(content.replace(/\/\s*$/, '')) ||
+      /\{\s*(['"`])\s+\1\s*\}$/.test(decoded(before))
+    const spacedAfter = /^\s/.test(content.replace(/^\s*\//, '')) ||
+      /^\{\s*(['"`])\s+\1\s*\}/.test(decoded(after))
+    const alone = /^[·•|]$/.test(bare) || (bare === '/' && spacedBefore && spacedAfter)
     for (const joiner of JOINERS) {
-      if (!alone && !joiner.test(content)) continue
+      if (alone ? !joiner.test(` ${bare} `) : !joiner.test(content)) continue
       if (this.allowed(from, to)) return
       const snippet = content.trim().replace(/\s+/g, ' ').slice(0, 40)
       this.problems.push(`line ${this.lineOf(from) + 1}: "${joiner.name}" joins parts in ${where} "${snippet}"`)
