@@ -175,8 +175,8 @@ def _json_response(model: BaseModel) -> Response:
 
     Returning a model makes FastAPI validate and encode it on the event loop.
     The JSON values are the same; on FastAPI before its ``dump_json`` path only
-    floats from 1e-5 to 1e-9 print differently (``1e-05`` becomes ``0.00001``,
-    ``1e-07`` becomes ``1e-7``). The response also bypasses a host app's
+    floats with 1e-9 <= |x| < 1e-4 print differently (``1e-05`` becomes
+    ``0.00001``, ``1e-07`` becomes ``1e-7``). The response also bypasses a host app's
     ``default_response_class``.
     """
     return Response(model.model_dump_json(by_alias=True), media_type="application/json")
@@ -960,8 +960,8 @@ def _wire_inspect_probe(
 
     Nothing to inspect (no registry or no broker URL) means no probe. A probe
     the router makes itself has nobody else to start it, so it rides the app's
-    startup and shutdown events (not run when the app has its own ``lifespan``;
-    a worker joining still starts it).
+    startup and shutdown events (whether they run when the app has its own
+    ``lifespan`` depends on the FastAPI version; a worker joining still starts it).
     """
     if worker_registry is None or broker_url is None:
         return
