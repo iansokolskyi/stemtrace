@@ -85,11 +85,6 @@ class Evaluation:
     report: AnomalyReport
     now: datetime
 
-    @property
-    def anomalies(self) -> Mapping[str, Anomaly]:
-        """The flagged tasks by task ID."""
-        return self.report.anomalies
-
 
 class AnomalyEvaluator:
     """Classifies the store's tasks against the worker timeline and registry, once per call."""
