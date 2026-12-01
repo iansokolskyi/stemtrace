@@ -184,6 +184,38 @@ test.describe('Shared error notice', () => {
     await expect(page.getByTestId('notice')).toHaveCount(0)
   })
 
+  test('a second click on Retry while it works sends no second request', async ({ page }) => {
+    await page.routeWebSocket(/\/ws$/, () => {})
+    const api = await setupMockApi(page, { useDefaults: false })
+    api.setWorkers([worker])
+    let phase: 'down' | 'held' = 'down'
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let held = 0
+    await page.route(/\/api\/workers$/, async (route) => {
+      if (phase === 'down') return route.fulfill({ status: 500, body: 'x' })
+      held += 1
+      await gate
+      return route.fallback()
+    })
+    await page.goto('/workers')
+    const retry = page.getByRole('button', { name: 'Retry', exact: true })
+    await expect(retry).toBeVisible(AFTER_RETRIES)
+    phase = 'held'
+    await retry.click()
+    const working = page.getByRole('button', { name: 'Retrying\u2026' })
+    await expect(working).toHaveAttribute('aria-disabled', 'true')
+    await expect.poll(() => held).toBe(1)
+    // aria-disabled is not `disabled`: a forced click reaches the handler, as a keypress would
+    await working.click({ force: true })
+    await working.click({ force: true })
+    release()
+    await expect(page.getByRole('link', { name: HOST })).toBeVisible()
+    expect(held).toBe(1)
+  })
+
   test('the triage panel runs list shows the same notice', async ({ page }) => {
     await page.routeWebSocket(/\/ws$/, () => {})
     const api = await setupMockApi(page)
