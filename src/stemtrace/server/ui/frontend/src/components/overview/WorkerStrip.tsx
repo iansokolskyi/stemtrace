@@ -47,7 +47,7 @@ export function WorkerStrip({
       ) : (
         <div
           data-testid="worker-strip"
-          className="worker-strip grid grid-cols-2 overflow-hidden rounded-b-lg min-[900px]:grid-cols-3 min-[1280px]:grid-cols-5"
+          className="worker-strip grid grid-cols-2 overflow-hidden rounded-b-lg @min-[600px]:grid-cols-3 @min-[960px]:grid-cols-5"
         >
           {(hosts ?? []).map(({ hostname, processes, leading }) => {
             const offline = leading.status === 'offline'

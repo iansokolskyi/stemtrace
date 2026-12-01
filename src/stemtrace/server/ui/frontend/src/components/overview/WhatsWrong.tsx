@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import type { FailureGroup } from '@/api/client'
 import { Icon } from '@/components/Icon'
+import { RowTip, rowLink } from '@/components/rowLink'
 import { TableSkeleton } from '@/components/TableSkeleton'
 import { TaskName } from '@/components/TaskName'
 import { exceptionId } from '@/components/triage/exceptionId'
@@ -61,7 +62,7 @@ export function WhatsWrong({
         <div
           className={
             hasAnomalies
-              ? 'border-t border-rule min-[1560px]:grid min-[1560px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
+              ? 'border-t border-rule @min-[1250px]:grid @min-[1250px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
               : ''
           }
         >
@@ -116,7 +117,7 @@ export function WhatsWrong({
                               })}
                               // The overlay covers the message line, so the hover text lives here.
                               title={message}
-                              className="text-body font-medium text-ink after:absolute after:inset-0"
+                              {...rowLink('text-body font-medium text-ink')}
                             >
                               {group.exception_type ?? 'No exception class'}
                             </button>
@@ -130,7 +131,11 @@ export function WhatsWrong({
                             )}
                           </td>
                           <td className={`${TD} max-w-[320px]`}>
-                            <TaskName name={group.task_names[0] ?? ''} />
+                            {/* Above the row's overlay so the name's own tooltip shows; a click
+                                still opens the row (the overlay button serves the keyboard) */}
+                            <RowTip title={undefined} className="block max-w-full text-left">
+                              <TaskName name={group.task_names[0] ?? ''} />
+                            </RowTip>
                             {group.task_names.length > 1 && (
                               <span className="text-muted">
                                 +{group.task_names.length - 1} more

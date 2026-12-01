@@ -4,6 +4,7 @@ import { useWorkers } from '@/api/queries'
 import { LoadFailure } from '@/components/Notice'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStale } from '@/components/PageStale'
+import { rowLink } from '@/components/rowLink'
 import { TableSkeleton } from '@/components/TableSkeleton'
 import { WorkerStatus } from '@/components/workers/WorkerStatus'
 import { hostsOf, NUM, registeredTasks, TD, TH } from '@/components/workers/workers'
@@ -78,7 +79,7 @@ function WorkersPage() {
                       <Link
                         to="/workers/$hostname"
                         params={{ hostname }}
-                        className="font-mono font-medium after:absolute after:inset-0"
+                        {...rowLink('font-mono font-medium')}
                       >
                         {hostname}
                       </Link>

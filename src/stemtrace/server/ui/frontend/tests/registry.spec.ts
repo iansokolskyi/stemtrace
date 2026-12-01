@@ -303,7 +303,7 @@ test.describe('Registry page', () => {
     await loadRegistryPage(page, () => page.goto('/registry'))
     // Names are never shortened: two tasks called `send` stay apart by their full names
     for (const name of ['app.billing.send', 'app.email.send']) {
-      const label = page.locator(`[title="${name}"]`)
+      const label = page.locator(`span[title="${name}"]`)
       await expect(label).toHaveText(name)
       await expect(label.locator('[data-task-module]')).toHaveText(name.replace(/send$/, ''))
       await expect(label.locator('[data-task-last]')).toHaveText('send')
@@ -366,7 +366,7 @@ test.describe('Registry page', () => {
     // The runs of that exact task, not of tasks whose names extend it or contain it
     const rows = page.locator('a[href^="/tasks/"]')
     await expect(rows).toHaveCount(1)
-    await expect(rows.first().locator('[title="app.add"]')).toHaveText('app.add')
+    await expect(rows.first().locator('span[title="app.add"]')).toHaveText('app.add')
     await expect(page.getByText('app.add_numbers')).toHaveCount(0)
     await expect(page.getByText('other.app.add')).toHaveCount(0)
   })

@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 import type { ExecutionFilters } from '@/api/client'
-import { parseDateParam } from '@/utils/format'
+import { formatDateParamLabel } from '@/utils/format'
 import { FIELD_LABEL, type FilterField, FilterPopover, stateWord } from './FilterPopover'
 import type { FilterSuggestions } from './suggestions'
 
@@ -17,6 +17,8 @@ interface Chip {
   key: ChipKey
   /** The filter's name on the chip; "Task" is the exact task name. */
   label: string
+  /** The zone the chip's times are in, named beside the label. */
+  zone?: string
   /** One element each (a state, a date): the chip never joins them into a sentence. */
   values: string[]
   field: FilterField
@@ -24,12 +26,8 @@ interface Chip {
 }
 
 const POPOVER_WIDTH = 288
-const SHORT_DATE: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }
 
-const day = (value: string | undefined): string | undefined => {
-  const date = parseDateParam(value)
-  return date?.toLocaleDateString('en-US', SHORT_DATE)
-}
+const day = formatDateParamLabel
 
 const FIELD_CHIPS = [
   { key: 'exception_type', label: 'Exception' },
@@ -72,7 +70,8 @@ function chipsOf(filters: ExecutionFilters): Chip[] {
     if (value) chips.push({ key, label, values: [value], field: key })
   }
   const time = timeValues(filters)
-  if (time.length > 0) chips.push({ key: 'time', label: 'Time', values: time, field: 'time' })
+  if (time.length > 0)
+    chips.push({ key: 'time', label: 'Time', zone: 'UTC', values: time, field: 'time' })
   return chips
 }
 
@@ -243,7 +242,9 @@ export function FilterChips({
             }
             className="flex h-full min-w-0 items-center gap-1.5 rounded-[3px] pr-1 pl-2.5 hover:bg-hover"
           >
-            <span className="flex-none text-muted">{chip.label}</span>
+            <span className="flex-none text-muted">
+              {chip.zone ? `${chip.label} (${chip.zone})` : chip.label}
+            </span>
             <span className="flex min-w-0 items-center [&>*+*]:ml-1.5 [&>*+*]:border-l [&>*+*]:border-rule-strong [&>*+*]:pl-1.5">
               {chip.values.map((value) => (
                 <b key={value} className="min-w-0 truncate font-medium" title={value}>

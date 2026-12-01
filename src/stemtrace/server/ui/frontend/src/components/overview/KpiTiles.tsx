@@ -114,7 +114,7 @@ export function KpiTiles({
     <div
       data-testid="kpi-tiles"
       style={style}
-      className="mb-4 grid grid-cols-2 gap-3 min-[900px]:grid-cols-[repeat(var(--tiles-md),minmax(0,1fr))] min-[1280px]:grid-cols-[repeat(var(--tiles),minmax(0,1fr))]"
+      className="mb-4 grid grid-cols-2 gap-3 @min-[600px]:grid-cols-[repeat(var(--tiles-md),minmax(0,1fr))] @min-[960px]:grid-cols-[repeat(var(--tiles),minmax(0,1fr))]"
     >
       {runsTile}
       {rateTile}

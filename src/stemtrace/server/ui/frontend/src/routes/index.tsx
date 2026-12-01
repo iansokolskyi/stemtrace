@@ -93,6 +93,7 @@ function OverviewPage() {
     failures: failures.data,
     stats: stats.data,
     hosts,
+    workersView: views.workers,
     anomalies,
     range: effective,
     within,
@@ -100,7 +101,8 @@ function OverviewPage() {
 
   return (
     <PanelProvider>
-      <div>
+      {/* The cards lay out by the width of this column, which the open triage panel narrows */}
+      <div className="@container">
         <PageHeader title="Overview" />
         <PageStale views={[...Object.values(views), ...anomalyViews]} />
         {views.overview.phase === 'error' && showsError(views.overview.error) && (
@@ -135,6 +137,7 @@ function OverviewPage() {
           view={views.stats}
           stats={stats.data}
           series={groupSeries.data}
+          seriesView={views.groupSeries}
           within={within}
         />
       </div>

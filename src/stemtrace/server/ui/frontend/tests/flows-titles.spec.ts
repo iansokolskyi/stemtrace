@@ -136,6 +136,22 @@ test.describe('Flows list titles', () => {
   })
 })
 
+test.describe('The unlock task is not counted', () => {
+  test('chord@chord_unlock reads "Chord of 3 add" in the list', async ({ page }) => {
+    const graph = structuredClone(allCaptures()['chord@chord_unlock'])
+    const root = graph.nodes[graph.root_id]
+    await setupMockApi(page, { useDefaults: false })
+    await serveFlow(page, graph)
+    await serveList(page, () => [
+      { id: graph.root_id, name: root.name, type: root.node_type, members: graph.member_fields },
+    ])
+    await page.goto('/flows')
+    await expect(titleOf(rows(page).first())).toHaveText('Chord of 3 add')
+    await rows(page).first().click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chord of 3 add')
+  })
+})
+
 test.describe('List title equals the flow page title', () => {
   // Captured flows: a shared member name (chord, group) and mixed names (chord_failed_header),
   // a GROUP and a CHORD root
@@ -144,6 +160,9 @@ test.describe('List title equals the flow page title', () => {
     'group',
     'chord_failed_header',
     'chain_group_tsum_add@celery5.2',
+    // celery.chord_unlock is a child of the chord, not a member: "Chord of 3 add", not 4 tasks
+    'chord@chord_unlock',
+    'chord_with_chain_body@chord_unlock',
   ]) {
     test(`capture ${wanted}: the row's title is the root box's title`, async ({ page }) => {
       const found = allCaptures()[wanted]
@@ -169,6 +188,11 @@ test.describe('List title equals the flow page title', () => {
       await expect(box).toBeVisible()
       const label = (await box.getAttribute('aria-label')) ?? ''
       expect(label.startsWith(`${listTitle}, `), `${label} vs ${listTitle}`).toBe(true)
+      // The page's own title and breadcrumb say the same as the list
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(listTitle)
+      await expect(
+        page.getByRole('navigation', { name: 'Breadcrumb' }).locator('[aria-current="page"]'),
+      ).toHaveText(listTitle)
     })
   }
 })

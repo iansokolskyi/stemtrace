@@ -5,6 +5,7 @@ import {
   type FlowLayout,
   layoutFlow,
   type PlacedTask,
+  tagStates,
 } from '../src/components/flow/layoutFlow'
 import { buildTimeline } from '../src/components/flow/timeline'
 import { trackPath } from '../src/components/flow/trackPath'
@@ -553,7 +554,24 @@ test.describe('layoutFlow: many members', () => {
     expect(layout.more[0]).toMatchObject({
       hiddenCount: 12,
       summary: '9 succeeded, 2 running, 1 revoked',
+      stateCounts: [
+        { state: 'REVOKED', count: 1 },
+        { state: 'STARTED', count: 2 },
+        { state: 'SUCCESS', count: 9 },
+      ],
     })
+  })
+
+  test('orders tags by severity for every pair of states, then by count', () => {
+    const severe = ['FAILURE', 'REJECTED', 'REVOKED', 'RETRY', 'STARTED', 'PENDING', 'SUCCESS']
+    for (const [i, first] of severe.entries()) {
+      for (const second of severe.slice(i + 1)) {
+        // The less severe state is the more common one: count must not decide
+        const states = [second, second, second, first]
+        expect(tagStates(states).map((tag) => tag.state)).toEqual([first, second])
+      }
+    }
+    expect(tagStates(['SUCCESS', 'STARTED', 'STARTED']).map((tag) => tag.count)).toEqual([2, 1])
   })
 
   test('expands to every member in four columns, with a collapse block', () => {
@@ -690,11 +708,15 @@ test.describe('layoutFlow: the shared task of a container', () => {
     let named = 0
     let chained = 0
     for (const name of Object.keys(allCaptures())) {
-      const { layout } = layoutOf(name)
+      const { layout, nodes } = layoutOf(name)
       for (const task of layout.tasks) {
         const box = layout.containers.find((entry) => entry.id === task.containerId)
         const ends = box ? rowEnds(layout, box.id) : []
-        const expected = Boolean(box?.sharedName) && ends.includes(task.id)
+        // chord_unlock is drawn in the container but is not a member, so it is never the shared task
+        const expected =
+          Boolean(box?.sharedName) &&
+          ends.includes(task.id) &&
+          nodes[task.id].name !== 'celery.chord_unlock'
         expect(task.sharedTask, `${name}: ${task.id}`).toBe(expected)
         if (task.sharedTask) named++
         if (box?.sharedName && !expected) chained++

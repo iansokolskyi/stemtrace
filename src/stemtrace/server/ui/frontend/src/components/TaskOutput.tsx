@@ -3,7 +3,7 @@ import type { TaskEvent } from '@/api/client'
 import { StatusChip } from '@/components/StatusChip'
 import { Panel } from '@/components/task/Panel'
 import { sortEventsChronologically } from '@/utils/events'
-import { formatTime } from '@/utils/format'
+import { formatUtcTime } from '@/utils/format'
 
 interface TaskOutputProps {
   events: TaskEvent[]
@@ -29,7 +29,7 @@ export function TaskOutput({ events }: TaskOutputProps): ReactElement | null {
 
   return (
     <div data-testid="task-output">
-      <Panel title="Output">
+      <Panel title="Output" aside={<span className="text-small text-muted">UTC</span>}>
         <div className="space-y-3 px-4 pt-1 pb-3.5">
           {attempts.map((event, index) => (
             <OutputAttempt
@@ -63,7 +63,7 @@ function OutputAttempt({ event, defaultExpanded }: OutputAttemptProps): ReactEle
           aria-expanded={expanded}
         >
           <StatusChip state={event.state} label={event.state} quiet />
-          <span className="text-muted">{formatTime(event.timestamp)}</span>
+          <span className="text-muted">{formatUtcTime(event.timestamp)}</span>
           {event.retries > 0 && <span className="text-muted">retry #{event.retries}</span>}
           <span className="ml-auto text-muted">{expanded ? 'collapse' : 'expand'}</span>
         </button>

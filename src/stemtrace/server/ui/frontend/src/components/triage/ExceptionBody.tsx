@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import { Meta } from '@/components/Tag'
 import { TaskName } from '@/components/TaskName'
 import { fullFailureMessage } from '@/utils/failureMessage'
-import { formatAgo, formatCount, formatDateTime } from '@/utils/format'
+import { formatAgo, formatCount, formatUtcDateTime } from '@/utils/format'
 import { exceptionOfId } from './exceptionId'
 import { usePanel } from './PanelContext'
 import { BUTTON_QUIET, Facts, type PanelData, rangeOf, Section } from './PanelParts'
@@ -33,7 +33,7 @@ export function ExceptionBody({ id, data }: { id: string; data: PanelData }): Re
               'First seen',
               group && (
                 <Meta className="text-body text-ink">
-                  <span>{formatDateTime(group.first_seen)}</span>
+                  <span>{formatUtcDateTime(group.first_seen)} UTC</span>
                   <span className="text-muted">{formatAgo(group.first_seen)}</span>
                 </Meta>
               ),

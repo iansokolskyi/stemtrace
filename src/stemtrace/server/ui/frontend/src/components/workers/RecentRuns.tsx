@@ -3,6 +3,7 @@ import { clsx } from 'clsx'
 import { type ReactElement, useState } from 'react'
 import type { ExecutionRow } from '@/api/client'
 import { type Column, columnsFor } from '@/components/executions/columns'
+import { RowTip, rowLink } from '@/components/rowLink'
 import { Panel } from '@/components/task/Panel'
 import type { ViewState } from '@/hooks/useViewState'
 import { LoadFailure } from '../Notice'
@@ -64,28 +65,34 @@ export function RecentRuns({ runs: held, view }: RecentRunsProps): ReactElement 
                         // panel is about 690 px wide at 1280 and the seven columns need the rest;
                         // max-w-0 lets it shrink below its text
                         column.id === 'name' && 'w-full max-w-0 min-w-[180px]',
+                        // A long queue name ("billing.reports.high_priority") would push Runtime
+                        // and Started out of the panel: it is cut, and `title` has it in full
+                        column.id === 'queue' && 'max-w-[112px] truncate',
                       )}
                     >
                       {column.id === 'state' ? (
-                        <StatusChip state={run.state} title={run.exception_type ?? undefined} />
+                        <RowTip title={run.exception_type ?? undefined} className="inline-flex">
+                          <StatusChip state={run.state} />
+                        </RowTip>
                       ) : column.id === 'name' ? (
                         <Link
                           to="/tasks/$taskId"
                           params={{ taskId: run.task_id }}
                           aria-label={run.name}
-                          className="block after:absolute after:inset-0"
+                          {...rowLink('block')}
                         >
                           <TaskName name={run.name} />
                         </Link>
                       ) : (
-                        <span
+                        <RowTip
+                          title={column.id === 'queue' ? (run.queue ?? undefined) : undefined}
                           className={clsx(
                             column.id === 'queue' && 'font-mono',
                             (column.id === 'started' || column.id === 'queue_wait') && 'text-muted',
                           )}
                         >
                           {column.text?.(run)}
-                        </span>
+                        </RowTip>
                       )}
                     </td>
                   ))}

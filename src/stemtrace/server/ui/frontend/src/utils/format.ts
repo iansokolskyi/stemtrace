@@ -5,49 +5,55 @@ export function formatDuration(ms: number | null): string {
   return `${(ms / 60000).toFixed(1)}m`
 }
 
-export function formatTime(timestamp: string | null): string {
+/** A UTC clock time, `11:58:00` (24 hour); empty when none. The panel names the zone once. */
+export function formatUtcTime(timestamp: string | null | undefined): string {
+  if (!timestamp) return ''
+  const time = new Date(timestamp).getTime()
+  return Number.isNaN(time) ? '' : new Date(time).toISOString().slice(11, 19)
+}
+
+/** A UTC date, `Oct 17, 2026`; empty when none. */
+export function formatUtcDate(timestamp: string | null | undefined): string {
   if (!timestamp) return ''
   const date = new Date(timestamp)
-  return date.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  })
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 }
 
-/** A timestamp as a date and a 24 h time (`Oct 17, 2026 11:58:00`); empty when none. */
-export function formatDateTime(timestamp: string | null | undefined): string {
-  if (!timestamp) return ''
-  const date = new Date(timestamp).toLocaleDateString('en-US', { dateStyle: 'medium' })
-  return `${date} ${formatTime(timestamp)}`
+/** A UTC date and time, `Oct 17, 2026 11:58:00`; empty when none. The panel names the zone once. */
+export function formatUtcDateTime(timestamp: string | null | undefined): string {
+  const date = formatUtcDate(timestamp)
+  return date && `${date} ${formatUtcTime(timestamp)}`
 }
 
-/**
- * Format date as YYYY-MM-DD for clean URLs.
- */
+/** A date as the YYYY-MM-DD the filters send: its UTC day, the zone the server reads them in. */
 export function formatDateParam(date: Date | undefined): string | undefined {
   if (!date) return undefined
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return date.toISOString().slice(0, 10)
 }
 
-/**
- * Parse YYYY-MM-DD string to Date (start of day in local timezone).
- */
+/** Parses YYYY-MM-DD to midnight UTC; undefined when it isn't a real date. */
 export function parseDateParam(str: string | undefined): Date | undefined {
   if (!str) return undefined
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str)
   if (!match) return undefined
-  // Parse as local date (not UTC); Date rolls 2026-02-30 over to March, so check it didn't
+  // Date rolls 2026-02-30 over to March, so check it didn't
   const [year, month, day] = match.slice(1).map(Number)
-  const date = new Date(year, month - 1, day)
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
     return undefined
   }
   return date
+}
+
+/** A YYYY-MM-DD filter value as a UTC date, `Oct 17, 2026`. */
+export function formatDateParamLabel(value: string | undefined): string | undefined {
+  const date = parseDateParam(value)
+  return date && formatUtcDate(date.toISOString())
 }
 
 /** A span as `120ms`, `1.5s`, `42s`, `3m 5s` or `1h 20m`; empty when unknown. */
@@ -71,7 +77,7 @@ export function formatAgo(timestamp: string | null): string {
   if (diff < 60_000) return 'just now'
   if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`
   if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`
-  return date.toLocaleDateString()
+  return formatUtcDate(timestamp)
 }
 
 /** A URL date filter if it is a real YYYY-MM-DD date, else undefined. */

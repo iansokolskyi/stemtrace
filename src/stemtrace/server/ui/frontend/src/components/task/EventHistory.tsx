@@ -2,7 +2,7 @@ import { type ReactElement, useState } from 'react'
 import type { TaskEvent } from '@/api/client'
 import { StatusChip } from '@/components/StatusChip'
 import { sortEventsChronologically } from '@/utils/events'
-import { formatTime } from '@/utils/format'
+import { formatUtcTime } from '@/utils/format'
 import { Panel } from './Panel'
 import { TracebackToggle } from './TracebackToggle'
 
@@ -34,7 +34,7 @@ export function EventHistory({ events }: { events: TaskEvent[] }): ReactElement 
   const keys = rowKeys(ordered)
 
   return (
-    <Panel title="Event history">
+    <Panel title="Event history" aside={<span className="text-small text-muted">UTC</span>}>
       <ol className="m-0 list-none px-4 pt-1 pb-3.5">
         {ordered.map((event, index) => (
           <EventRow key={keys[index]} event={event} loud={index === loudIndex} />
@@ -54,7 +54,7 @@ function EventRow({ event, loud }: { event: TaskEvent; loud: boolean }): ReactEl
     <li data-testid="event-row" className="grid grid-cols-[92px_minmax(0,1fr)] gap-x-2.5 py-1.5">
       <StatusChip state={event.state} label={event.state} quiet={!loud} />
       <div className="min-w-0 text-small">
-        <span className="text-muted">{formatTime(event.timestamp)}</span>
+        <span className="text-muted">{formatUtcTime(event.timestamp)}</span>
         {event.retries > 0 && <span className="ml-2.5 text-muted">retry #{event.retries}</span>}
         {reason && <div className="mt-0.5 text-muted [overflow-wrap:anywhere]">{reason}</div>}
         {traceback && (

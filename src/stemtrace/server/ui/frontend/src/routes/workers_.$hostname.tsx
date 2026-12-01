@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon'
 import { LoadFailure } from '@/components/Notice'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStale } from '@/components/PageStale'
+import { rowLink } from '@/components/rowLink'
 import { Skeleton, SkeletonRegion } from '@/components/Skeleton'
 import { Fact, Meta } from '@/components/Tag'
 import { TaskName } from '@/components/TaskName'
@@ -15,7 +16,7 @@ import { WorkerStatus } from '@/components/workers/WorkerStatus'
 import { leadingWorker, registeredTasks, TD, TH } from '@/components/workers/workers'
 import { useCarriedRange } from '@/hooks/useCarriedRange'
 import { useViewState } from '@/hooks/useViewState'
-import { formatAgo, formatDateTime } from '@/utils/format'
+import { formatAgo, formatUtcDateTime } from '@/utils/format'
 
 export const Route = createFileRoute('/workers_/$hostname')({
   component: WorkerPage,
@@ -116,7 +117,7 @@ function WorkerHeader({ worker }: { worker: Worker }) {
           <div>
             <h2 className="m-0 text-body font-medium">Offline</h2>
             <Meta className="text-body">
-              <Fact label="Last seen">{formatDateTime(worker.last_seen)}</Fact>
+              <Fact label="Last seen">{formatUtcDateTime(worker.last_seen)} UTC</Fact>
               <span>{formatAgo(worker.last_seen)}</span>
             </Meta>
           </div>
@@ -146,11 +147,11 @@ function RegisteredTasks({ tasks }: { tasks: string[] }) {
           <table className="w-full min-w-[320px] border-collapse">
             <thead>
               <tr>
-                <th scope="col" className={`${TH} sticky top-0`}>
+                <th scope="col" className={`${TH} sticky top-0 z-2`}>
                   Task
                 </th>
                 {showGroup && (
-                  <th scope="col" className={`${TH} sticky top-0`}>
+                  <th scope="col" className={`${TH} sticky top-0 z-2`}>
                     Group
                   </th>
                 )}
@@ -164,7 +165,7 @@ function RegisteredTasks({ tasks }: { tasks: string[] }) {
                       to="/executions"
                       search={{ name_exact: name, ...carried }}
                       aria-label={name}
-                      className="block max-w-[420px] after:absolute after:inset-0"
+                      {...rowLink('block max-w-[420px]')}
                     >
                       <TaskName name={name} />
                     </Link>
@@ -180,11 +181,14 @@ function RegisteredTasks({ tasks }: { tasks: string[] }) {
   )
 }
 
+/** The tooltip of an ago value: the exact time, with the zone. */
+const utcTitle = (timestamp: string): string => `${formatUtcDateTime(timestamp)} UTC`
+
 function Details({ worker }: { worker: Worker }) {
   const facts: [string, string, string][] = [
     ['PID', String(worker.pid), ''],
-    ['Started', formatAgo(worker.registered_at), formatDateTime(worker.registered_at)],
-    ['Last seen', formatAgo(worker.last_seen), formatDateTime(worker.last_seen)],
+    ['Started', formatAgo(worker.registered_at), utcTitle(worker.registered_at)],
+    ['Last seen', formatAgo(worker.last_seen), utcTitle(worker.last_seen)],
   ]
   return (
     <Panel title="Details">
