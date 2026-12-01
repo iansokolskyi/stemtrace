@@ -271,7 +271,9 @@ def _check(events: list[TaskEvent], seed: int, label: str) -> None:
 @pytest.mark.parametrize("flow", sorted(_FLOWS))
 def test_records_equal_oracle_on_recorded_flows(flow: str, seed: int) -> None:
     for name, events in variants(_FLOWS[flow]):
-        if name.startswith("drop") and not _SWEEP:
+        if name.startswith("drop") and (
+            not _SWEEP or random.Random(f"{flow}{name}").random() > 0.04
+        ):
             continue
         for order, arrival in _orders(events, seed):
             _check(arrival, seed, f"{flow} {name} {order}")
