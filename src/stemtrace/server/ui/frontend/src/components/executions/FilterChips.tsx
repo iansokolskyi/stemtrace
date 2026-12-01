@@ -246,8 +246,8 @@ export function FilterChips({
               {chip.zone ? `${chip.label} (${chip.zone})` : chip.label}
             </span>
             <span className="flex min-w-0 items-center [&>*+*]:ml-1.5 [&>*+*]:border-l [&>*+*]:border-rule-strong [&>*+*]:pl-1.5">
-              {chip.values.map((value) => (
-                <b key={value} className="min-w-0 truncate font-medium" title={value}>
+              {chip.values.map((value, index) => (
+                <b key={`${index}:${value}`} className="min-w-0 truncate font-medium" title={value}>
                   {value}
                 </b>
               ))}

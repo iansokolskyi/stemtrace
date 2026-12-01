@@ -301,8 +301,9 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
                     {item.label}
                   </span>
                   <span className="ml-auto flex max-w-[45%] items-center overflow-hidden text-small whitespace-nowrap text-muted [&>*+*]:ml-2 [&>*+*]:border-l [&>*+*]:border-rule [&>*+*]:pl-2">
-                    {item.desc.map((part) => (
-                      <span key={part} className="truncate">
+                    {item.desc.map((part, index) => (
+                      // A task named `jobs.Success` in SUCCESS repeats its word, so the index joins the key
+                      <span key={`${index}:${part}`} className="truncate">
                         {part}
                       </span>
                     ))}
