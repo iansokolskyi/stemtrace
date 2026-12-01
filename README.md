@@ -16,6 +16,8 @@
 
 > **Flower shows you what exists. Stemtrace shows you what happened.**
 
+![The stemtrace Overview: runs per minute, failure rate, p95 runtime and queue wait, workers online and anomalies, a runs-per-5-minutes chart, the failures table and the workers strip](https://raw.githubusercontent.com/iansokolskyi/stemtrace/main/docs/images/overview.png)
+
 Stemtrace captures your task executions as a graph: visualize parent→child flows, see retry chains, track groups and chords, all without adding any new infrastructure.
 
 It records each task's lifecycle (sent, started, retried, finished) with its arguments, result
@@ -164,6 +166,7 @@ for Docker, auth, reverse proxies and health checks.
 | [The dashboard](https://github.com/iansokolskyi/stemtrace/blob/main/docs/ui.md) | Each page of the dashboard, the API endpoints behind it and its limits |
 | [Features](https://github.com/iansokolskyi/stemtrace/blob/main/docs/features.md) | What stemtrace records; workers and registry inspect; stuck, interrupted and unregistered tasks; summary API endpoints |
 | [Graphs](https://github.com/iansokolskyi/stemtrace/blob/main/docs/graphs.md) | How chains, groups, chords and `task.replace()` are drawn, and the limitations |
+| [Known limitations](https://github.com/iansokolskyi/stemtrace/blob/main/docs/known-limitations.md) | Limits in 0.5 that you can notice, with workarounds |
 | [Configuration](https://github.com/iansokolskyi/stemtrace/blob/main/docs/configuration.md) | Worker and server options, task output, RECEIVED events, task groups, environment variables |
 | [Deployment](https://github.com/iansokolskyi/stemtrace/blob/main/docs/deployment.md) | Standalone server, Docker, FastAPI embedding, reverse proxies, health endpoint |
 | [Security](https://github.com/iansokolskyi/stemtrace/blob/main/docs/security.md) | Sensitive data scrubbing, built-in login and its throttling, API key for scripts and agents, custom auth |
