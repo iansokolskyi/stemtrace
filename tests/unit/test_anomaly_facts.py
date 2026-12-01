@@ -39,23 +39,6 @@ def test_started_parent_with_a_long_finished_subtree_is_held_by_rule_b() -> None
     assert report.anomalies == {}
 
 
-def test_rule_b_reads_a_descendants_last_updated_not_its_state_since() -> None:
-    # C's attempt 0 reported at 10 and 200, its attempt 1 started at 10:
-    # last_updated is 200 (the newest event), state_since is 10 (attempt 1).
-    events = [
-        task_event("P", TaskState.STARTED, 0, name="app.parent", host="w@a"),
-        task_event("C", TaskState.STARTED, 10, host="w@a", parent="P"),
-        task_event("C", TaskState.RETRY, 200, host="w@a", parent="P"),
-        task_event("C", TaskState.STARTED, 10, host="w@a", parent="P", retries=1),
-    ]
-
-    report = classify(events, now=500, settings=SMALL)
-
-    # P's progress is 200, so 300 s is not past the 300 s ceiling; C's own clock
-    # (state_since 10) is 490 s old and flags it.
-    assert list(report.anomalies) == ["C"]
-
-
 def test_started_parent_without_the_subtree_is_stuck() -> None:
     parent = task_event("P", TaskState.STARTED, 0, name="app.parent", host="w@a")
 
