@@ -105,6 +105,7 @@ test.describe('p95 tiles', () => {
   for (const [width, perRow] of [
     [1280, 6],
     [1000, 3],
+    [900, 3],
     [400, 2],
   ] as const) {
     test(`at ${width}px the six tiles fill rows of ${perRow} with equal widths`, async ({
@@ -393,6 +394,7 @@ test.describe('p95 tiles', () => {
     for (const [width, rows] of [
       [1280, 1],
       [1000, 2],
+      [900, 2],
       [400, 2],
     ] as const) {
       test(`hides both tiles and keeps four even tiles at ${width}px`, async ({ page }) => {
@@ -414,6 +416,33 @@ test.describe('p95 tiles', () => {
         for (const b of boxes) expect(Math.abs(b.w - boxes[0].w)).toBeLessThanOrEqual(1)
       })
     }
+
+    test('the grid holds six tiles until the overview arrives, then shrinks to four', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await setupMockApi(page)
+      const scenario = spikeScenario()
+      scenario.p95 = undefined
+      await mockOverview(page, scenario)
+      let release: () => void = () => {}
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      // Registered after mockOverview, so it sees the request first and passes it on when released
+      await page.route(/\/api\/overview(\?|$)/, async (route) => {
+        await held
+        await route.fallback()
+      })
+      await page.goto('/')
+      const tracks = () =>
+        tilesOf(page).evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+      await expect(tilesOf(page).locator('> *')).toHaveCount(6)
+      expect(await tracks()).toBe(6)
+      release()
+      await expect(tilesOf(page).locator('> *')).toHaveCount(4)
+      expect(await tracks()).toBe(4)
+    })
 
     test('a series without p95 arrays leaves the tile without a sparkline, not a dash', async ({
       page,
