@@ -109,9 +109,12 @@ export function useTask(taskId: string) {
     queryKey: ['tasks', taskId],
     queryFn: () => fetchTask(taskId),
     enabled: !!taskId,
-    // Only poll when WS is disconnected; a task that is no longer stored won't come back
-    refetchInterval: (query) =>
-      isConnected || isNotFound(query.state.error) ? false : POLL_INTERVAL,
+    // Poll when WS is disconnected, or while the task carries an anomaly (a stuck task sends no
+    // events, so the callout would go stale); a task that is no longer stored won't come back
+    refetchInterval: (query) => {
+      if (isNotFound(query.state.error)) return false
+      return isConnected && !query.state.data?.anomaly_detail ? false : POLL_INTERVAL
+    },
   })
 }
 

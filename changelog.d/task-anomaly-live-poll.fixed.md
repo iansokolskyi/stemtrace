@@ -1,0 +1,1 @@
+- The task page keeps refreshing a task that carries an anomaly, even while the live connection is up, so a stuck task's callout clears when the anomaly resolves.

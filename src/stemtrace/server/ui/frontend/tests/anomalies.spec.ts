@@ -407,6 +407,17 @@ test.describe('Task page callout', () => {
     await expect(page).toHaveURL(/\/workers\/celery(@|%40)media-gpu-2$/)
   })
 
+  test('the callout clears while the WebSocket is live once the anomaly resolves', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    const api = await open(page, [stuck], `/tasks/${stuckTask.task_id}`)
+    await expect(page.getByTestId('anomaly-callout')).toBeVisible()
+    api.setAnomalies([])
+    await page.clock.runFor(6_000)
+    await expect(page.getByTestId('anomaly-callout')).toHaveCount(0)
+  })
+
   test('an interrupted task names the stopped worker', async ({ page }) => {
     await open(page, [interrupted], `/tasks/${lostTask.task_id}`)
     const callout = page.getByTestId('anomaly-callout')
