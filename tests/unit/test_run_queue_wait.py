@@ -184,5 +184,7 @@ def test_non_terminal_events_never_compute_the_wait(
 
     store.add_event(_event(OK, 400, retries=100))
 
-    assert len(calls) == 1
+    assert calls == []  # intake never scans; the first read does, once
+
     assert store.run_records()[0].queue_wait_ms == 1000
+    assert len(calls) == 1

@@ -413,8 +413,10 @@ def test_non_terminal_events_never_compute_run_times(
         )
     )
 
-    assert len(calls) == 1
+    assert calls == []  # intake never scans; the first read does, once
+
     assert _records(store)["t"].runtime_ms == 7000
+    assert len(calls) == 1
 
 
 def _run_event(

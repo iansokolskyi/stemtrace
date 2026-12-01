@@ -69,9 +69,10 @@ def _old_get_nodes(
         if sort_key is None:
             nodes.sort(key=lambda n: n.last_updated or _MIN, reverse=True)
             return [n.snapshot() for n in nodes[offset : offset + limit]], len(nodes)
+        # Runtimes are filled on read now; the old scan read them from the node.
+        filled = {r.task_id: r for r in store.run_records()}
         ranked = [
-            (store._runs[n.task_id], n.last_updated or _MIN, n.task_id, n)
-            for n in nodes
+            (filled[n.task_id], n.last_updated or _MIN, n.task_id, n) for n in nodes
         ]
     ranked.sort(key=lambda r: r[2])
     ranked.sort(key=lambda r: r[1], reverse=True)

@@ -152,6 +152,32 @@ def test_event_after_a_read_refills_the_record() -> None:
     assert second.runtime_ms is None
 
 
+def test_event_arriving_during_a_fill_is_not_hidden_by_the_stored_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events = _history(2)
+    store = GraphStore()
+    for event in events:
+        store.add_event(event)
+    redelivery = events[-2].model_copy(update={"timestamp": T0 + timedelta(seconds=9)})
+    real = attribution.run_times
+    sent: list[bool] = []
+
+    def ingesting(evs: list[TaskEvent]) -> tuple[int | None, int | None]:
+        if not sent:  # the reader is between its copy and its store
+            sent.append(True)
+            store.add_event(redelivery)
+        return real(evs)
+
+    monkeypatch.setattr(attribution, "run_times", ingesting)
+
+    (during,) = store.run_records()
+    (after,) = store.run_records()
+
+    assert during.runtime_ms == 1000  # the events it copied
+    assert after.runtime_ms is None  # the redelivery is in flight
+
+
 def test_evicted_nodes_leave_no_stale_marks() -> None:
     store = GraphStore(max_nodes=10)
     for i in range(30):
