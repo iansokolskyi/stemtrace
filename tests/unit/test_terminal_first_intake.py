@@ -260,6 +260,7 @@ def test_non_terminal_node_is_not_scanned(monkeypatch: pytest.MonkeyPatch) -> No
     store = GraphStore()
     store.add_event(_history(0)[1])
 
+    assert store._stale_times == set()  # nothing to fill, so no event list is copied
     (record,) = store.run_records()
 
     assert (record.runtime_ms, record.queue_wait_ms) == (None, None)
