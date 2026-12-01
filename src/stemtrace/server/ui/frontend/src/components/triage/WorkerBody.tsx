@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import { Icon } from '@/components/Icon'
 import { LoadFailure } from '@/components/Notice'
+import { rowLink } from '@/components/rowLink'
 import { poolUsage } from '@/components/workers/slots'
 import { WorkerStatus } from '@/components/workers/WorkerStatus'
 import { type Host, registeredTasks } from '@/components/workers/workers'
@@ -52,7 +53,7 @@ function AllWorkers({ data }: { data: PanelData }): ReactElement {
                     type="button"
                     title={hostname}
                     onClick={() => panel.push({ kind: 'worker', id: hostname })}
-                    className="min-w-0 flex-1 truncate text-left text-body font-medium after:absolute after:inset-0"
+                    {...rowLink('min-w-0 flex-1 truncate text-left text-body font-medium')}
                   >
                     {shortHost(hostname)}
                   </button>

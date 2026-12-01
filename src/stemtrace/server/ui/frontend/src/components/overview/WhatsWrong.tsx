@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import type { FailureGroup } from '@/api/client'
 import { Icon } from '@/components/Icon'
+import { rowLink } from '@/components/rowLink'
 import { TableSkeleton } from '@/components/TableSkeleton'
 import { TaskName } from '@/components/TaskName'
 import { exceptionId } from '@/components/triage/exceptionId'
@@ -116,7 +117,7 @@ export function WhatsWrong({
                               })}
                               // The overlay covers the message line, so the hover text lives here.
                               title={message}
-                              className="text-body font-medium text-ink after:absolute after:inset-0"
+                              {...rowLink('text-body font-medium text-ink')}
                             >
                               {group.exception_type ?? 'No exception class'}
                             </button>

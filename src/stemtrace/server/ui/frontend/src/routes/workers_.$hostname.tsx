@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon'
 import { LoadFailure } from '@/components/Notice'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStale } from '@/components/PageStale'
+import { rowLink } from '@/components/rowLink'
 import { Skeleton, SkeletonRegion } from '@/components/Skeleton'
 import { Fact, Meta } from '@/components/Tag'
 import { TaskName } from '@/components/TaskName'
@@ -146,11 +147,11 @@ function RegisteredTasks({ tasks }: { tasks: string[] }) {
           <table className="w-full min-w-[320px] border-collapse">
             <thead>
               <tr>
-                <th scope="col" className={`${TH} sticky top-0`}>
+                <th scope="col" className={`${TH} sticky top-0 z-2`}>
                   Task
                 </th>
                 {showGroup && (
-                  <th scope="col" className={`${TH} sticky top-0`}>
+                  <th scope="col" className={`${TH} sticky top-0 z-2`}>
                     Group
                   </th>
                 )}
@@ -164,8 +165,7 @@ function RegisteredTasks({ tasks }: { tasks: string[] }) {
                       to="/executions"
                       search={{ name_exact: name, ...carried }}
                       aria-label={name}
-                      title={name}
-                      className="block max-w-[420px] after:absolute after:inset-0"
+                      {...rowLink('block max-w-[420px]')}
                     >
                       <TaskName name={name} />
                     </Link>

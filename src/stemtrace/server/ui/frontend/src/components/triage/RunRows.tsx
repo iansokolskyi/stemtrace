@@ -4,6 +4,7 @@ import { usePanelRuns } from '@/api/overviewQueries'
 import { LoadFailure, MoreFailed } from '@/components/Notice'
 import { OUTCOME_STATES } from '@/components/overview/model'
 import { PageStale } from '@/components/PageStale'
+import { RowTip, rowLink } from '@/components/rowLink'
 import { StatusChip } from '@/components/StatusChip'
 import { TableSkeleton } from '@/components/TableSkeleton'
 import { Meta, Tag } from '@/components/Tag'
@@ -52,26 +53,25 @@ function RunRow({ run, sort }: { run: ExecutionRow; sort?: RunSort }): ReactElem
         <button
           type="button"
           onClick={() => panel.push({ kind: 'task', id: run.task_id })}
-          title={run.name}
-          className="block max-w-full text-left after:absolute after:inset-0"
+          {...rowLink('block max-w-full text-left')}
         >
           <TaskName name={run.name} />
         </button>
         <Meta className="text-meta">
-          <span className="font-mono" title="Task ID">
+          <RowTip title="Task ID" className="font-mono">
             {run.task_id.slice(0, 8)}
-          </span>
-          {run.task_group && <span title="Group">{run.task_group}</span>}
-          {run.hostname && <span title="Worker">{shortHost(run.hostname)}</span>}
+          </RowTip>
+          {run.task_group && <RowTip title="Group">{run.task_group}</RowTip>}
+          {run.hostname && <RowTip title="Worker">{shortHost(run.hostname)}</RowTip>}
         </Meta>
         {sort && !isCounted(run, sort) && (
-          <Tag
+          <RowTip
             testId="panel-run-uncounted"
             title={`Not counted in the ${TILE_NAME[sort]} tile`}
-            className="mt-1"
+            className="mt-1 inline-flex"
           >
-            Not counted
-          </Tag>
+            <Tag>Not counted</Tag>
+          </RowTip>
         )}
       </td>
       <td className="px-2.5 py-1.5 text-right text-small whitespace-nowrap tabular-nums">

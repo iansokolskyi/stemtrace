@@ -7,6 +7,7 @@ import type {
   TaskStatsResponse,
 } from '@/api/client'
 import { Icon } from '@/components/Icon'
+import { rowLink } from '@/components/rowLink'
 import { TaskName } from '@/components/TaskName'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
 import { encodeScope } from '@/components/triage/runsScope'
@@ -141,7 +142,7 @@ export function HealthTable({
                         <button
                           type="button"
                           {...openerProps(panel, { kind: 'group', id: group.name })}
-                          className="after:absolute after:inset-0"
+                          {...rowLink()}
                         >
                           {group.name}
                         </button>
@@ -189,8 +190,7 @@ export function HealthTable({
                                   kind: 'runs',
                                   id: encodeScope({ kind: 'name', name: task.name, within }),
                                 })}
-                                title={task.name}
-                                className="max-w-[360px] text-left after:absolute after:inset-0"
+                                {...rowLink('max-w-[360px] text-left')}
                               >
                                 <TaskName name={task.name} />
                               </button>

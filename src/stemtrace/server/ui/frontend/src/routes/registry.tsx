@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { PageStale } from '@/components/PageStale'
 import { RegistryStatus } from '@/components/registry/RegistryStatus'
 import { matchesQuery, registeringWorkers } from '@/components/registry/registry'
+import { RowTip, rowLink } from '@/components/rowLink'
 import { TableSkeleton } from '@/components/TableSkeleton'
 import { Tag, Tags } from '@/components/Tag'
 import { TaskName } from '@/components/TaskName'
@@ -150,17 +151,16 @@ function RegistryPage() {
                         to="/executions"
                         search={{ name_exact: task.name, ...carried }}
                         aria-label={task.name}
-                        title={task.name}
-                        className="block max-w-[46ch] after:absolute after:inset-0"
+                        {...rowLink('block max-w-[46ch]')}
                       >
                         <TaskName name={task.name} />
                       </Link>
                       {workers && (
                         <Tags testId="registry-note" className="mt-1 max-w-[420px]">
                           {workers.hosts.map((host) => (
-                            <Tag key={host} title="Registers this task">
-                              {host}
-                            </Tag>
+                            <RowTip key={host} title="Registers this task" className="inline-flex">
+                              <Tag>{host}</Tag>
+                            </RowTip>
                           ))}
                           {workers.more > 0 && <Tag>+{workers.more} more</Tag>}
                         </Tags>

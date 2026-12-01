@@ -5,6 +5,7 @@ import { AnomalyFacts } from '@/components/anomalies/AnomalyFacts'
 import { AnomalyFlag } from '@/components/anomalies/AnomalyFlag'
 import { explain, kindHeading, sinceAge, sinceTitle } from '@/components/anomalies/anomalies'
 import { Icon } from '@/components/Icon'
+import { rowLink } from '@/components/rowLink'
 import { TaskName } from '@/components/TaskName'
 import { ALL_ANOMALIES_ID, anomalyEntryId } from './anomalyId'
 import { usePanel } from './PanelContext'
@@ -53,8 +54,7 @@ export function AnomalyBody({ id, data }: { id: string; data: PanelData }): Reac
                 <button
                   type="button"
                   onClick={() => panel.push({ kind: 'anomaly', id: anomalyEntryId(anomaly) })}
-                  title={anomaly.name ?? undefined}
-                  className="block max-w-full text-left after:absolute after:inset-0"
+                  {...rowLink('block max-w-full text-left')}
                 >
                   {anomaly.name ? (
                     <TaskName name={anomaly.name} />

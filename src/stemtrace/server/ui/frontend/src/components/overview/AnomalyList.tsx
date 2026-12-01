@@ -3,6 +3,7 @@ import type { Anomaly } from '@/api/anomalies'
 import { AnomalyFacts } from '@/components/anomalies/AnomalyFacts'
 import { AnomalyFlag } from '@/components/anomalies/AnomalyFlag'
 import { sinceAge, sinceTitle } from '@/components/anomalies/anomalies'
+import { RowTip, rowLink } from '@/components/rowLink'
 import { TaskName } from '@/components/TaskName'
 import { ALL_ANOMALIES_ID, anomalyEntryId } from '@/components/triage/anomalyId'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
@@ -53,8 +54,7 @@ export function AnomalyList({
               <button
                 type="button"
                 {...openerProps(panel, { kind: 'anomaly', id: anomalyEntryId(anomaly) })}
-                title={anomaly.name ?? undefined}
-                className="block max-w-full text-left after:absolute after:inset-0"
+                {...rowLink('block max-w-full text-left')}
               >
                 {anomaly.name ? (
                   <TaskName name={anomaly.name} />
@@ -64,13 +64,13 @@ export function AnomalyList({
               </button>
               <AnomalyFacts anomaly={anomaly} />
             </div>
-            <span
-              data-testid="anomaly-age"
+            <RowTip
+              testId="anomaly-age"
               title={sinceTitle(anomaly.since)}
               className="flex-none text-small text-muted"
             >
               {sinceAge(anomaly.since)}
-            </span>
+            </RowTip>
           </li>
         ))}
       </ul>

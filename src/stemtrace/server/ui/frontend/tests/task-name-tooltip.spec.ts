@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { formatPanel } from '../src/components/triage/panelState'
 import { encodeScope } from '../src/components/triage/runsScope'
 import { setupMockApi } from './fixtures/mock-api'
-import { createAnomaly, createRegistryEntry, createSuccessTask } from './fixtures/mock-data'
+import { createAnomaly, createFailedTask, createRegistryEntry } from './fixtures/mock-data'
 import { openOverview } from './fixtures/open-overview'
 import { bucketStart, mockOverview, spikeScenario, spikeTasks } from './fixtures/overview'
 
@@ -107,8 +107,15 @@ async function overviewWith(
 const panelUrl = (kind: string, id: string): string =>
   `/?panel=${encodeURIComponent(formatPanel([{ kind: kind as 'runs', id }]))}`
 
+/** An element in a row that carries its own `title`, and the title the pointer must meet there. */
+interface Titled {
+  what: string
+  pick: (row: Locator) => Locator
+  title: string | RegExp
+}
+
 /** Every row whose link or button overlays the row and holds a task name. */
-const SITES: { site: string; open: (page: Page) => Promise<Locator> }[] = [
+const SITES: { site: string; open: (page: Page) => Promise<Locator>; titled?: Titled[] }[] = [
   {
     site: 'Overview health table task row',
     open: async (page) => {
@@ -126,6 +133,9 @@ const SITES: { site: string; open: (page: Page) => Promise<Locator> }[] = [
       )
       return page.getByTestId('overview-anomaly').first()
     },
+    titled: [
+      { what: 'age', pick: (row) => row.getByTestId('anomaly-age'), title: /^Since .+ UTC$/ },
+    ],
   },
   {
     site: 'Panel run row',
@@ -139,14 +149,27 @@ const SITES: { site: string; open: (page: Page) => Promise<Locator> }[] = [
               kind: 'bar',
               from: new Date(bucketStart(scenario, 8)).toISOString(),
               to: new Date(bucketStart(scenario, 9)).toISOString(),
+              sort: 'runtime',
             }),
           ),
         (_scenario, _api, failed) => {
           failed.name = LONG_NAME
+          // No runtime sample: the p95 tile leaves this run out, so the row has its tag
+          failed.runtime_ms = null
         },
       )
       return page.getByTestId('panel-run').filter({ hasText: 'slow_task' }).first()
     },
+    titled: [
+      { what: 'Task ID', pick: (row) => row.locator('[title="Task ID"]'), title: 'Task ID' },
+      { what: 'Group', pick: (row) => row.locator('[title="Group"]'), title: 'Group' },
+      { what: 'Worker', pick: (row) => row.locator('[title="Worker"]'), title: 'Worker' },
+      {
+        what: 'Not counted tag',
+        pick: (row) => row.getByTestId('panel-run-uncounted'),
+        title: 'Not counted in the p95 runtime tile',
+      },
+    ],
   },
   {
     site: 'Panel group task row',
@@ -170,10 +193,24 @@ const SITES: { site: string; open: (page: Page) => Promise<Locator> }[] = [
     site: 'Registry row',
     open: async (page) => {
       const api = await setupMockApi(page, { useDefaults: false })
-      api.setRegistry([{ ...createRegistryEntry(LONG_NAME, 4), task_group: 'jobs' }])
+      api.setRegistry([
+        {
+          ...createRegistryEntry(LONG_NAME, 0),
+          task_group: 'jobs',
+          status: 'never_run',
+          registered_by: ['worker-1'],
+        },
+      ])
       await page.goto('/registry')
       return page.getByRole('table', { name: 'Registry' }).locator('tbody tr').first()
     },
+    titled: [
+      {
+        what: 'worker tag',
+        pick: (row) => row.locator('[title="Registers this task"]'),
+        title: 'Registers this task',
+      },
+    ],
   },
   {
     site: 'Worker page registered task row',
@@ -207,17 +244,35 @@ const SITES: { site: string; open: (page: Page) => Promise<Locator> }[] = [
           last_seen: iso(2),
         },
       ])
-      api.addTasks([{ ...createSuccessTask(LONG_NAME), hostname: HOST, queue: 'default' }])
+      api.addTasks([
+        {
+          ...createFailedTask(LONG_NAME, 'ValueError: bad id', 'tb'),
+          hostname: HOST,
+          queue: 'billing.reports.high_priority',
+        },
+      ])
       await page.goto(`/workers/${encodeURIComponent(HOST)}`)
       return page.getByRole('region', { name: 'Recent executions' }).locator('tbody tr').first()
     },
+    titled: [
+      {
+        what: 'queue',
+        pick: (row) => row.locator('[title^="billing"]'),
+        title: 'billing.reports.high_priority',
+      },
+      { what: 'state chip', pick: (row) => row.locator('[data-state]'), title: 'ValueError' },
+    ],
   },
 ]
 
 test.describe('Task name tooltip on every overlaid row', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  for (const { site, open } of SITES) {
+  for (const { site, open, titled = [] } of SITES) {
+    const parts: Titled[] = [
+      { what: 'name', pick: (row) => row.locator('[data-task-last]').first(), title: LONG_NAME },
+      ...titled,
+    ]
     test(`${site}: hovering the name shows its full name`, async ({ page }) => {
       const row = await open(page)
       await expect(row).toBeVisible()
@@ -225,5 +280,24 @@ test.describe('Task name tooltip on every overlaid row', () => {
       expect(await titleAt(module)).toBe(LONG_NAME)
       expect(await titleAt(row.locator('[data-task-last]').first())).toBe(LONG_NAME)
     })
+
+    for (const { what, pick, title } of parts) {
+      test(`${site}: hovering the ${what} shows its own title`, async ({ page }) => {
+        const row = await open(page)
+        await expect(row).toBeVisible()
+        const hit = await titleAt(pick(row))
+        if (typeof title === 'string') expect(hit).toBe(title)
+        else expect(hit).toMatch(title)
+      })
+
+      test(`${site}: clicking the ${what} opens the row`, async ({ page }) => {
+        const row = await open(page)
+        await expect(row).toBeVisible()
+        const before = page.url()
+        await pick(row).scrollIntoViewIfNeeded()
+        await pick(row).click({ timeout: 5000 })
+        await expect.poll(() => page.url()).not.toBe(before)
+      })
+    }
   }
 })
