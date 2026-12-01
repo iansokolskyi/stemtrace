@@ -136,7 +136,8 @@ Loading the Workers page, the Registry page or the anomalies list triggers an in
   of the server's can make an older shutdown count as newer and mark a live pid stopped; that
   heals at its next task event or inspect reply. A worker clock that steps back across a restart
   can make a real shutdown look older: the server then ignores it and shows the old pid online
-  until the stale window ends. For a listed pid, the comparison is with its latest `worker_ready`
+  until the stale window ends. Without a broker URL, `no_workers_online` also stays off however long the
+  worker is silent, because nothing proves it stopped. For a listed pid, the comparison is with its latest `worker_ready`
   only, not with its task events, so a late shutdown that arrives after a newer task event still
   stops it. The outcome depends on arrival order and heals at the next task event or an inspect
   reply that names the pid.

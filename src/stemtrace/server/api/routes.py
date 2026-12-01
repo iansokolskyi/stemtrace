@@ -1258,7 +1258,7 @@ def _add_task_routes(
         start = params.start_from(within, from_date, params.utcnow())
         group_of = group_lookup(groups)
         task_names = await _filter_task_names(store, group_of, task_group, tag)
-        anomalies = (await evaluator.evaluate()).anomalies
+        anomalies = (await evaluator.evaluate()).report.anomalies
         find = functools.partial(
             store.get_nodes,
             limit=limit,
@@ -1363,7 +1363,7 @@ def _add_task_routes(
 
         node, children, flow_root_id = found
         group_of = group_lookup(groups)
-        anomalies = (await evaluator.evaluate()).anomalies
+        anomalies = (await evaluator.evaluate()).report.anomalies
         return await run_in_threadpool(
             _detail_response, node, children, group_of, anomalies, flow_root_id
         )
@@ -1386,7 +1386,7 @@ def _add_task_routes(
 
         children = found.children
         group_of = group_lookup(groups)
-        anomalies = (await evaluator.evaluate()).anomalies
+        anomalies = (await evaluator.evaluate()).report.anomalies
 
         return await run_in_threadpool(
             _children_response, children, compact, group_of, anomalies
@@ -1437,7 +1437,7 @@ def _add_graph_routes(
         start = params.start_from(within, from_date, params.utcnow())
         group_of = group_lookup(groups)
         task_names = await _filter_task_names(store, group_of, task_group, tag)
-        anomalies = (await evaluator.evaluate()).anomalies
+        anomalies = (await evaluator.evaluate()).report.anomalies
 
         # Roots plus the children the response reads, and each flow's summary;
         # a flow is copied in short holds, so it is not one instant (see ``_read_flow``)
@@ -1488,7 +1488,7 @@ def _add_graph_routes(
 
         all_nodes: dict[str, TaskNode] = dict(graph)
         group_of = group_lookup(groups)
-        anomalies = (await evaluator.evaluate()).anomalies
+        anomalies = (await evaluator.evaluate()).report.anomalies
 
         def build() -> Response:
             """Build and encode the graph (runs in a worker thread)."""

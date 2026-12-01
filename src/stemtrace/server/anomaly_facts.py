@@ -27,23 +27,20 @@ __all__ = [
 ]
 
 
-def node_facts(records: Iterable[RunRecord]) -> list[NodeFacts]:
-    """One ``NodeFacts`` per record that has a state event."""
-    return [
-        NodeFacts(
-            task_id=r.task_id,
-            name=r.name,
-            state=r.state,
-            last_updated=r.last_updated,
-            state_since=r.state_since,
-            state_host=r.state_host,
-            cancelled=r.cancelled,
-            reported_parent_id=r.reported_parent_id,
-            attempt_started=r.attempt_started,
-            replaced_progress=r.replaced_progress,
-        )
-        for r in records
-    ]
+def _node_fact(r: RunRecord) -> NodeFacts:
+    """The ``NodeFacts`` of one record."""
+    return NodeFacts(
+        task_id=r.task_id,
+        name=r.name,
+        state=r.state,
+        last_updated=r.last_updated,
+        state_since=r.state_since,
+        state_host=r.state_host,
+        cancelled=r.cancelled,
+        reported_parent_id=r.reported_parent_id,
+        attempt_started=r.attempt_started,
+        replaced_progress=r.replaced_progress,
+    )
 
 
 def timeline_facts(
@@ -104,7 +101,7 @@ def classifier_facts(
     started_names: set[str] = set()
     for r in records:
         if r.state == TaskState.STARTED or (r.state == TaskState.RETRY and r.cancelled):
-            nodes.extend(node_facts((r,)))
+            nodes.append(_node_fact(r))
             if r.state == TaskState.STARTED:
                 started_names.add(r.name)
         else:

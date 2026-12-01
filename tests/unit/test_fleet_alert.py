@@ -645,6 +645,23 @@ def test_row28e_a_sigkilled_fleet_without_inspect_gives_no_item_before_or_after_
     assert fleet_items(report) == []
 
 
+@pytest.mark.parametrize("silent_min", [4, 29, 45, 600])
+def test_row28e_a_stop_ignored_for_a_clock_step_back_keeps_the_item_off_without_a_broker(
+    silent_min: int,
+) -> None:
+    registry = WorkerRegistry()
+    registry.register_worker(SOLO, 2, ["app.known"], event_timestamp=T0 + 10 * MINUTE)
+    # The old process's stop, stamped by a clock that stepped back across the
+    # restart: it reads older than the new worker_ready, so it is ignored.
+    registry.mark_shutdown(SOLO, 2, T0, now=T0 + 11 * MINUTE)
+    assert [w.shutdown_reported for w in registry.get_all_workers()] == [False]
+    now = T0 + 10 * MINUTE + silent_min * MINUTE
+
+    registry.remove_stale_workers(now=now)
+
+    assert fleet_items(report_at(registry, now, broker=False)) == []
+
+
 def test_row28e_the_cleanup_keeps_what_it_cannot_prove_and_later_evidence_closes_it() -> (
     None
 ):
