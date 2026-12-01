@@ -24,6 +24,7 @@ from stemtrace.core.anomalies import (
     AnomalyReport,
     AnomalySettings,
     RegistryFacts,
+    SimilarNameCache,
     classify_anomalies,
 )
 from stemtrace.server.anomaly_facts import classifier_facts
@@ -111,6 +112,7 @@ class AnomalyEvaluator:
         self._settings = settings
         self._registry = registry
         self._broker_configured = broker_url is not None
+        self._similar_names = SimilarNameCache()
 
     async def evaluate(self) -> Evaluation:
         """Copy the facts under their locks, then classify them off both and the loop."""
@@ -139,7 +141,11 @@ class AnomalyEvaluator:
         # The store lock may be held by a long scan, so the records copy waits here.
         facts = classifier_facts(self._store.run_records(), snapshot, now)
         return classify_anomalies(
-            **facts._asdict(), now=now, settings=self._settings, registry=registry
+            **facts._asdict(),
+            now=now,
+            settings=self._settings,
+            registry=registry,
+            similar_cache=self._similar_names,
         )
 
 

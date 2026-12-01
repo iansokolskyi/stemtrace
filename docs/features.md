@@ -580,6 +580,12 @@ with no module (no dot).
 `celery.*` names and the names of stopped workers are never suggested. The hint is a guess:
 `send_email` gets `send_emails` even when they are different tasks.
 
+The server scores an unregistered name once and reuses the result while the name stays
+unregistered in consecutive checks and the set of registered names is unchanged, so repeated
+checks are cheap. The first check after that set changes, or one that sees a name that was not in
+the previous check (for that name only), scores every candidate and can take
+seconds when there are hundreds of unregistered names and thousands of registered ones.
+
 ### Settings
 
 | Setting | Env var | `stemtrace server` flag | `init_app` and `StemtraceExtension` argument | Default |
