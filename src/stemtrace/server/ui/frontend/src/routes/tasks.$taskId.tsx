@@ -26,7 +26,7 @@ export const Route = createFileRoute('/tasks/$taskId')({
 function TaskDetailPage() {
   const carried = useCarriedRange()
   const { taskId } = Route.useParams()
-  const query = useTask(taskId)
+  const query = useTask(taskId, { watchAnomaly: true })
   const view = useViewState(query, `tasks/${taskId}`, 'task')
   const { data } = query
 
