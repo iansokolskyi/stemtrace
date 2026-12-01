@@ -3,7 +3,7 @@
 - In the search palette, Escape and the arrow keys that an input method uses to pick or cancel a candidate no longer close the palette or move the selection. A group or chord flow reads as it does in the Flows list ("Chord of 12 fetch"), and you can search for that title.
 - The line under a page that shows an item the server no longer stores reads "This task is no longer stored. Showing data from 12:00 UTC." instead of ending in a fragment.
 - The **Failure rate** tile says **Above baseline** instead of the single word "New" when the earlier window had no failures, and a p95 tile does the same for a rise of 50 ms or more from a 0 ms p95.
-- The anomaly callout labels its age: "Since 38m ago" on a task page and "Oldest 38m ago" on the fleet banner.
+- The anomaly callout labels its age: **Age** on a task page and **Oldest** on the fleet banner.
 - The Flow inspector shows Wait and Runtime in the body face with tabular digits; the queue name stays in mono.
 - The Recent executions table on a worker page fits at 1280 px with all its columns, so the Started column is no longer cut off.
 - A one-bucket sparkline on a p95 tile draws a round dot when the tile is wider than the sparkline's drawing grid (checked at 1600 px), not a stretched one.
