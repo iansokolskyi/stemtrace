@@ -1,0 +1,1 @@
+- On the Registry, a Ctrl+click, Shift+click or middle click on a worker tag opens the row's executions in a new tab or window, as it does on the rest of the row. Before, the modifier was dropped and the link opened in the same tab, and a middle click did nothing.
