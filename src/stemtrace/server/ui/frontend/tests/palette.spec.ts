@@ -221,7 +221,7 @@ test.describe('groups, drawer, errors and layouts', () => {
     await openPalette(page)
     await page.keyboard.type(twin.task_id)
     const option = options(page).filter({ hasText: twin.task_id })
-    await expect(option.locator('span.truncate')).toHaveText(['Success', 'Success'])
+    await expect(option.locator('span.truncate')).toHaveText([twin.task_id, 'Success', 'Success'])
     expect(problems.filter((text) => text.includes('same key'))).toEqual([])
   })
 
