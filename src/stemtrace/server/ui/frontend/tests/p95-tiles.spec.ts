@@ -284,7 +284,9 @@ test.describe('p95 tiles', () => {
       const p95 = p95Of(s)
       p95.runtime_series = p95.runtime_series.map((v, i) => (i === 5 ? v : null))
     })
-    const svg = runtimeTile(page).locator('svg').last()
+    // The sparkline itself, not the note's 12 px icon that is drawn before the series arrives
+    const svg = runtimeTile(page).locator('svg[preserveAspectRatio="none"]')
+    await expect(svg).toHaveCount(1)
     const box = await svg.boundingBox()
     // Wider than the viewBox's 100 units, so a circle in user units would be stretched
     expect(box?.width ?? 0).toBeGreaterThan(150)
@@ -320,7 +322,8 @@ test.describe('p95 tiles', () => {
     expect(Math.abs((extent?.w ?? 0) - (extent?.h ?? 0))).toBeLessThanOrEqual(1)
   })
 
-  // Rows of #324 round 1: a grade needs a baseline over 0 and a rise of at least 50 ms
+  // Rows of #324 round 1: a grade needs a rise of at least 50 ms (from a 0 ms baseline that is
+  // "Above baseline"), or a fall from a baseline above 0; anything smaller is noise
   const FLOOR = [
     [0, 3, 'ok'],
     [1, 3, 'ok'],
@@ -349,7 +352,7 @@ test.describe('p95 tiles', () => {
       }
       if (grade === 'warn') {
         // From a 0 baseline there is no ratio: the note says Above baseline, the tooltip why
-        const hint = baseline === 0 ? 'The earlier window had none.' : /^Above baseline/
+        const hint = baseline === 0 ? 'The earlier p95 was 0ms.' : /^Above baseline/
         await expect(t.getByTitle(hint)).toHaveCount(1)
       }
     })

@@ -3,10 +3,12 @@ import type { Anomaly } from '@/api/anomalies'
 import { AnomalyFacts } from '@/components/anomalies/AnomalyFacts'
 import { AnomalyFlag } from '@/components/anomalies/AnomalyFlag'
 import { sinceAge, sinceTitle } from '@/components/anomalies/anomalies'
+import { RowTip, rowLink } from '@/components/rowLink'
 import { TaskName } from '@/components/TaskName'
 import { ALL_ANOMALIES_ID, anomalyEntryId } from '@/components/triage/anomalyId'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
 import type { OverviewAnomalies } from './anomalyData'
+import { LoadError } from './LoadError'
 import { SubHeading } from './SubHeading'
 
 /** Items listed before "Show all". */
@@ -28,7 +30,7 @@ export function AnomalyList({
   const rows: Anomaly[] = [...(anomalies.fleet ? [anomalies.fleet] : []), ...anomalies.items]
   return (
     <div
-      className="min-w-0 border-t border-rule min-[1560px]:border-t-0 min-[1560px]:border-l"
+      className="min-w-0 border-t border-rule @min-[1250px]:border-t-0 @min-[1250px]:border-l"
       data-testid="overview-anomalies"
     >
       <SubHeading
@@ -36,6 +38,9 @@ export function AnomalyList({
         count={stale ? undefined : anomalies.total}
         testId="anomalies-count"
       />
+      {anomalies.fleetFailure && (
+        <LoadError what="the notice that no workers are online" view={anomalies.fleetFailure} />
+      )}
       <ul className="m-0 list-none p-0">
         {rows.slice(0, SHOWN).map((anomaly) => (
           <li
@@ -49,7 +54,7 @@ export function AnomalyList({
               <button
                 type="button"
                 {...openerProps(panel, { kind: 'anomaly', id: anomalyEntryId(anomaly) })}
-                className="block max-w-full text-left after:absolute after:inset-0"
+                {...rowLink('block max-w-full text-left')}
               >
                 {anomaly.name ? (
                   <TaskName name={anomaly.name} />
@@ -59,13 +64,13 @@ export function AnomalyList({
               </button>
               <AnomalyFacts anomaly={anomaly} />
             </div>
-            <span
-              data-testid="anomaly-age"
+            <RowTip
+              testId="anomaly-age"
               title={sinceTitle(anomaly.since)}
               className="flex-none text-small text-muted"
             >
               {sinceAge(anomaly.since)}
-            </span>
+            </RowTip>
           </li>
         ))}
       </ul>

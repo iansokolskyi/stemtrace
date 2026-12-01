@@ -4,6 +4,7 @@ import type { FailureListResponse, TaskStatsResponse } from '@/api/client'
 import type { OverviewAnomalies } from '@/components/overview/anomalyData'
 import type { Bucket } from '@/components/overview/model'
 import type { Host } from '@/components/workers/workers'
+import type { ViewState } from '@/hooks/useViewState'
 import type { Range } from '@/routes/-search'
 
 /** What the Overview already loaded, which the panel's bodies read instead of asking again. */
@@ -14,6 +15,8 @@ export interface PanelData {
   failures: FailureListResponse | undefined
   stats: TaskStatsResponse | undefined
   hosts: Host[] | undefined
+  /** The workers request's state: a failed first load has no hosts, and the panel says so. */
+  workersView: ViewState
   /** Undefined while loading and when the server has no anomalies endpoint. */
   anomalies: OverviewAnomalies | undefined
   range: Range

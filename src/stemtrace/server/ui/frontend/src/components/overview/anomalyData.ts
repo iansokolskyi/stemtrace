@@ -16,6 +16,8 @@ export interface OverviewAnomalies {
   counts: Record<AnomalyKind, number>
   /** Items in all, the fleet one included. */
   total: number
+  /** The fleet item was asked for and its first load failed: the list says so in its place. */
+  fleetFailure: ViewState | undefined
 }
 
 /**
@@ -51,6 +53,8 @@ export function useOverviewAnomalies(): {
       fleet: inList ?? fleetQuery.data?.anomalies[0],
       counts: data.counts,
       total: anomalyTotal(data.counts),
+      fleetFailure:
+        fleetAsked && !fleetQuery.data && fleetView.phase === 'error' ? fleetView : undefined,
     },
     failed: false,
     stale,

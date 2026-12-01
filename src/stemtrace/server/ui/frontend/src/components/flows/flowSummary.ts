@@ -22,11 +22,22 @@ export function containerTitle(
  * name for a TASK root and for a server that sends no member fields.
  */
 export function flowRowTitle(graph: GraphNode): string {
-  const count = graph.flow?.member_count
-  if ((graph.node_type !== 'GROUP' && graph.node_type !== 'CHORD') || count == null) {
-    return flowTitle(graph.name)
+  return rootTitle(graph, graph.flow?.member_count, graph.flow?.member_name)
+}
+
+/**
+ * The same title from a root's member fields, for the flow page: its graph has no `flow` summary,
+ * so the page passes what its layout counted, which equals the server's (`layout-flow.spec.ts`).
+ */
+export function rootTitle(
+  root: Pick<GraphNode, 'node_type' | 'name'>,
+  memberCount: number | null | undefined,
+  memberName: string | null | undefined,
+): string {
+  if ((root.node_type !== 'GROUP' && root.node_type !== 'CHORD') || memberCount == null) {
+    return flowTitle(root.name)
   }
-  return containerTitle(graph.node_type, count, graph.flow?.member_name || null)
+  return containerTitle(root.node_type, memberCount, memberName || null)
 }
 
 /** One fact about a flow, drawn as a tag: `50 tasks`, `3 failed` or `Callback not run`. */

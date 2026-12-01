@@ -90,6 +90,12 @@ export function explain(anomaly: Anomaly): string {
 /** `38m ago`: the item's age, muted beside it; the start in UTC is its tooltip (`sinceTitle`). */
 export const sinceAge = (since: string): string => formatAgo(since)
 
+/** `38m`: how long the item has lasted, to the minute, for the callout's age slot (a row says `38m ago`). */
+export function sinceSpan(since: string): string {
+  const ms = Math.max(0, Date.now() - Date.parse(since))
+  return ms < 60_000 ? '<1m' : formatSpan(Math.floor(ms / 60_000) * 60_000)
+}
+
 /** `Since 11:20 UTC`: the start of the item in UTC, so a report reads the same everywhere. */
 export function sinceTitle(since: string, lead = 'Since'): string {
   return `${lead} ${new Date(since).toISOString().slice(11, 16)} UTC`

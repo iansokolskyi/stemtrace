@@ -143,6 +143,8 @@ test.describe('Anomalies page', () => {
     await expect(banner.getByRole('heading')).toHaveText('No workers online')
     await expect(banner).toContainText('14 tasks waiting and no worker is online to run them.')
     await expect(banner.getByTestId('anomaly-age-label')).toHaveText('Oldest')
+    await expect(banner.getByTestId('anomaly-age')).toHaveText(/^1h \d+m$/)
+    await expect(banner.getByTestId('anomaly-age').locator('xpath=..')).not.toContainText('ago')
     await expect(items(page)).toHaveCount(2)
     await expect(
       page.locator('[data-testid="anomaly-item"][data-kind="no_workers_online"]'),
@@ -390,7 +392,14 @@ test.describe('Task page callout', () => {
       'title',
       /^Since \d\d:\d\d UTC$/,
     )
-    await expect(callout.getByTestId('anomaly-age-label')).toHaveText('Since')
+    // The age is its own muted slot, label and value side by side, and no part of the sentence
+    const slot = callout.getByTestId('anomaly-age').locator('xpath=..')
+    await expect(callout.getByTestId('anomaly-age-label')).toHaveText('Age')
+    await expect(callout.getByTestId('anomaly-age')).toHaveText(/^\d+(m|h)( \d+m)?$/)
+    await expect(slot).toHaveText(/^Age\d/)
+    await expect(slot).not.toContainText('ago')
+    await expect(slot).not.toContainText('No result seen')
+    await expect(slot).toHaveCSS('white-space', 'nowrap')
     await expect(page.getByTestId('task-header').locator('[data-anomaly-flag="stuck"]')).toHaveText(
       'Stuck',
     )

@@ -2,7 +2,7 @@ import { type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { GraphNode } from '@/api/client'
 import { useTask } from '@/api/queries'
 import { FlowTags } from '@/components/flows/FlowTags'
-import { flowTitle } from '@/components/flows/flowSummary'
+import { rootTitle } from '@/components/flows/flowSummary'
 import { Icon } from '@/components/Icon'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStale } from '@/components/PageStale'
@@ -65,7 +65,10 @@ export function FlowPage({ nodes, rootId, view }: FlowPageProps): ReactElement {
   const summary = useMemo(() => summarizeFlow(nodes, rootId), [nodes, rootId])
   const failure = useMemo(() => firstFailure(nodes), [nodes])
   const root = nodes[rootId]
-  useSetCrumbTitle(root ? flowTitle(root.name) : undefined)
+  // The list's title: a container root says how many members it has
+  const rootBox = layout.containers.find((box) => box.id === rootId)
+  const title = root ? rootTitle(root, rootBox?.memberCount, rootBox?.sharedName) : undefined
+  useSetCrumbTitle(title)
   const selected = chosen && nodes[chosen] ? chosen : (failure?.task_id ?? rootId)
   const scale = zoom ?? 1
   const locked = acted
@@ -211,7 +214,7 @@ export function FlowPage({ nodes, rootId, view }: FlowPageProps): ReactElement {
     <div>
       <PageStale views={[view, taskView]} />
       <PageHeader
-        title={flowTitle(root.name)}
+        title={title ?? ''}
         status={<StatusChip state={summary.state} />}
         tags={<FlowTags flow={summary} />}
         actions={

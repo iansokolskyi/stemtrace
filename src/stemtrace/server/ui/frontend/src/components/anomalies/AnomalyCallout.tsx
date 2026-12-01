@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { Anomaly } from '@/api/anomalies'
 import { Icon } from '@/components/Icon'
 import { AnomalyActions } from './AnomalyActions'
-import { explain, kindHeading, sinceAge, sinceTitle } from './anomalies'
+import { explain, kindHeading, sinceSpan, sinceTitle } from './anomalies'
 
 interface AnomalyCalloutProps {
   anomaly: Anomaly
@@ -25,16 +25,14 @@ export function AnomalyCallout({ anomaly, placement }: AnomalyCalloutProps): Rea
       </div>
       <div className="min-w-0">
         <h2 className="mb-0.5 text-body font-medium">{kindHeading(anomaly)}</h2>
-        <p className="mb-2 text-body [overflow-wrap:anywhere]">
-          {explain(anomaly)}{' '}
-          <span className="text-muted">
-            <span data-testid="anomaly-age-label">{fleet ? 'Oldest' : 'Since'}</span>{' '}
-            <span
-              data-testid="anomaly-age"
-              title={sinceTitle(anomaly.since, fleet ? 'Oldest since' : 'Since')}
-            >
-              {sinceAge(anomaly.since)}
-            </span>
+        <p className="mb-1 text-body [overflow-wrap:anywhere]">{explain(anomaly)}</p>
+        <p className="mb-2 flex gap-1.5 text-small whitespace-nowrap text-muted">
+          <span data-testid="anomaly-age-label">{fleet ? 'Oldest' : 'Age'}</span>
+          <span
+            data-testid="anomaly-age"
+            title={sinceTitle(anomaly.since, fleet ? 'Oldest since' : 'Since')}
+          >
+            {sinceSpan(anomaly.since)}
           </span>
         </p>
         <AnomalyActions anomaly={anomaly} from={fleet ? 'list' : 'task'} />

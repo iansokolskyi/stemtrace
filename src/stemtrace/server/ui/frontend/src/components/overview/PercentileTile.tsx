@@ -4,7 +4,14 @@ import { Fact, Tag } from '@/components/Tag'
 import { openerProps, usePanel } from '@/components/triage/PanelContext'
 import { encodeScope, type RunsScope } from '@/components/triage/runsScope'
 import { formatCount, formatSpan } from '@/utils/format'
-import { baselineHint, baselineNote, gradeOf, P95_MIN_RISE_MS, P95_MIN_SAMPLES } from './model'
+import {
+  baselineHint,
+  baselineNote,
+  gradeOf,
+  P95_MIN_RISE_MS,
+  P95_MIN_SAMPLES,
+  ZERO_P95_HINT,
+} from './model'
 import { Sparkline } from './Sparkline'
 import { TILE, TileFace } from './TileFace'
 
@@ -63,7 +70,8 @@ export function PercentileTile({
       if (real) {
         grade = gradeOf(kpi.value, kpi.baseline, warn, bad)
         note = baselineNote(grade, kpi.value, kpi.baseline)
-        noteHint = baselineHint(grade, kpi.value, kpi.baseline)
+        // A p95 of 0 ms is a measurement, not an empty window: the rate tiles' words don't fit
+        noteHint = kpi.baseline <= 0 ? ZERO_P95_HINT : baselineHint(grade, kpi.value, kpi.baseline)
       }
       sub = <Fact label="Earlier">{formatSpan(kpi.baseline)}</Fact>
     } else if (kpi.samples > 0) {

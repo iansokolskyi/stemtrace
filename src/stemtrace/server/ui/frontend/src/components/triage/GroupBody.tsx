@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
+import { rowLink } from '@/components/rowLink'
 import { TaskName } from '@/components/TaskName'
 import { formatCount, formatPercent, formatSpan } from '@/utils/format'
 import { usePanel } from './PanelContext'
@@ -70,7 +71,7 @@ export function GroupBody({ id, data }: { id: string; data: PanelData }): ReactE
                           id: encodeScope({ kind: 'name', name: task.name, within: data.within }),
                         })
                       }
-                      className="block max-w-full text-left after:absolute after:inset-0"
+                      {...rowLink('block max-w-full text-left')}
                     >
                       <TaskName name={task.name} />
                     </button>

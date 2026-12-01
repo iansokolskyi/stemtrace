@@ -2750,8 +2750,9 @@ def member_row_ends(
     """The last task of each member of a container root; None for a TASK root.
 
     Mirrors the flow page's ``layoutFlow`` (``partsOf``, ``rowFrom``): a member is a
-    row that starts at a task child, minus the chord's callback, and follows single
-    task children until a node of the root's group.
+    row that starts at a task child, minus the chord's callback and Celery's
+    ``celery.chord_unlock`` poll task, and follows single task children until a node
+    of the root's group.
     """
     root = nodes[root_id]
     if root.node_type == NodeType.TASK:
@@ -2766,6 +2767,8 @@ def member_row_ends(
         if head in (root_id, callback) or head not in nodes:
             continue
         if nodes[head].node_type != NodeType.TASK:
+            continue
+        if nodes[head].name == _CHORD_UNLOCK_TASK:
             continue
         seen = {head}
         current = nodes[head]
