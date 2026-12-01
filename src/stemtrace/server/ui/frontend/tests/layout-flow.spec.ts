@@ -5,6 +5,7 @@ import {
   type FlowLayout,
   layoutFlow,
   type PlacedTask,
+  tagStates,
 } from '../src/components/flow/layoutFlow'
 import { buildTimeline } from '../src/components/flow/timeline'
 import { trackPath } from '../src/components/flow/trackPath'
@@ -554,11 +555,23 @@ test.describe('layoutFlow: many members', () => {
       hiddenCount: 12,
       summary: '9 succeeded, 2 running, 1 revoked',
       stateCounts: [
-        { state: 'SUCCESS', count: 9 },
-        { state: 'STARTED', count: 2 },
         { state: 'REVOKED', count: 1 },
+        { state: 'STARTED', count: 2 },
+        { state: 'SUCCESS', count: 9 },
       ],
     })
+  })
+
+  test('orders tags by severity for every pair of states, then by count', () => {
+    const severe = ['FAILURE', 'REJECTED', 'REVOKED', 'RETRY', 'STARTED', 'PENDING', 'SUCCESS']
+    for (const [i, first] of severe.entries()) {
+      for (const second of severe.slice(i + 1)) {
+        // The less severe state is the more common one: count must not decide
+        const states = [second, second, second, first]
+        expect(tagStates(states).map((tag) => tag.state)).toEqual([first, second])
+      }
+    }
+    expect(tagStates(['SUCCESS', 'STARTED', 'STARTED']).map((tag) => tag.count)).toEqual([2, 1])
   })
 
   test('expands to every member in four columns, with a collapse block', () => {
