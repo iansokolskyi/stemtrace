@@ -135,6 +135,17 @@ def test_slowest_first_list_fills_times_but_plain_list_does_not(
     assert spy.run_times == 1
 
 
+def test_name_readers_do_not_scan_events(monkeypatch: pytest.MonkeyPatch) -> None:
+    spy = _Spy(monkeypatch)
+    store = GraphStore()
+    for event in _history(3):
+        store.add_event(event)
+
+    assert store.get_unique_task_names() == {"app.t"}
+    assert store.get_task_run_summaries()["app.t"].execution_count == 1
+    assert spy.scanned == 0
+
+
 def test_event_after_a_read_refills_the_record() -> None:
     events = _history(2)
     store = GraphStore()

@@ -1341,6 +1341,11 @@ class GraphStore:
                     self._stale_times.discard(old.task_id)
         return list(rows.values()), mark
 
+    def _unfilled_runs(self) -> list[RunRecord]:
+        """Every record as stored, for readers of name and ``last_updated`` only."""
+        with self._lock:
+            return list(self._runs.values())
+
     def run_records(self) -> list[RunRecord]:
         """Every task run's record, for aggregates computed outside the lock.
 
@@ -1794,7 +1799,7 @@ class GraphStore:
         Excludes synthetic nodes (GROUP, CHORD) which have placeholder
         names like 'group' or 'chord'.
         """
-        return {r.name for r in self.run_records()}
+        return {r.name for r in self._unfilled_runs()}
 
     def get_task_run_summaries(self) -> dict[str, TaskRunSummary]:
         """Count runs and find the latest activity of every task name, in one pass.
@@ -1804,7 +1809,7 @@ class GraphStore:
         """
         counts: dict[str, int] = {}
         last_runs: dict[str, datetime | None] = {}
-        for r in self.run_records():
+        for r in self._unfilled_runs():
             counts[r.name] = counts.get(r.name, 0) + 1
             best = last_runs.get(r.name)
             if best is None or r.last_updated > best:
