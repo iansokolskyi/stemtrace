@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import type { FailureGroup } from '@/api/client'
 import { Icon } from '@/components/Icon'
-import { rowLink } from '@/components/rowLink'
+import { RowTip, rowLink } from '@/components/rowLink'
 import { TableSkeleton } from '@/components/TableSkeleton'
 import { TaskName } from '@/components/TaskName'
 import { exceptionId } from '@/components/triage/exceptionId'
@@ -131,22 +131,11 @@ export function WhatsWrong({
                             )}
                           </td>
                           <td className={`${TD} max-w-[320px]`}>
-                            {/* Above the row's overlay so the name's own tooltip shows; the click
+                            {/* Above the row's overlay so the name's own tooltip shows; a click
                                 still opens the row (the overlay button serves the keyboard) */}
-                            <button
-                              type="button"
-                              tabIndex={-1}
-                              aria-hidden="true"
-                              onClick={() =>
-                                panel.open({
-                                  kind: 'exception',
-                                  id: exceptionId(group.exception_type),
-                                })
-                              }
-                              className="relative z-1 block max-w-full cursor-pointer text-left"
-                            >
+                            <RowTip title={undefined} className="block max-w-full text-left">
                               <TaskName name={group.task_names[0] ?? ''} />
-                            </button>
+                            </RowTip>
                             {group.task_names.length > 1 && (
                               <span className="text-muted">
                                 +{group.task_names.length - 1} more

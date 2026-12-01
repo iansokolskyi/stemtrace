@@ -58,13 +58,19 @@ test.describe('Task name tooltip on What’s wrong rows', () => {
     )
   })
 
-  test('the name is not a second stop for the keyboard or a screen reader', async ({ page }) => {
+  test('the name is not a second keyboard stop and screen readers still read it', async ({
+    page,
+  }) => {
     await openOverview(page)
-    const hidden = page.getByRole('table', { name: 'Failures' }).locator('td button[aria-hidden]')
-    const rows = page.getByRole('table', { name: 'Failures' }).locator('tbody tr')
+    const table = page.getByRole('table', { name: 'Failures' })
+    const rows = table.locator('tbody tr')
     expect(await rows.count()).toBeGreaterThan(1)
-    await expect(hidden).toHaveCount(await rows.count())
-    for (const button of await hidden.all()) await expect(button).toHaveAttribute('tabindex', '-1')
+    // One focusable element per row (the row's own button), nothing hidden from assistive tech
+    await expect(table.locator('tbody [aria-hidden="true"]')).toHaveCount(0)
+    await expect(table.locator('tbody button, tbody a, tbody [tabindex]')).toHaveCount(
+      await rows.count(),
+    )
+    await expect(table.getByRole('cell', { name: /tests\.flow\.\s*step_2/ })).toHaveCount(1)
   })
 })
 
