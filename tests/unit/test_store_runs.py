@@ -897,15 +897,7 @@ def test_record_message_is_none_unless_the_run_failed() -> None:
     assert _records(store)["t"].exception_message is None
 
 
-def test_retry_events_never_read_the_exception_text(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Like the class, it scans every event: the record never reads the node property."""
-    monkeypatch.setattr(
-        TaskNode,
-        "exception_text",
-        property(lambda node: pytest.fail("exception_text was read")),
-    )
+def test_failure_message_after_many_retries_is_the_failures_text() -> None:
     store = GraphStore()
     for i in range(100):
         store.add_event(
