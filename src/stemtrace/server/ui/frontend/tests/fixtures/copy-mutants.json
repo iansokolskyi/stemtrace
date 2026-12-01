@@ -50,7 +50,11 @@
     "const a = <b>{a}{' '}{'\\u002f'}{' '}{b}</b>",
     "const a = <p>{a} {`/`} {b}</p>",
     "const a = <p>{a} {`·`} {b}</p>",
-    "const a = (\n  <p>\n    {a}\n    &nbsp;/&nbsp;\n    {b}\n  </p>\n)"
+    "const a = (\n  <p>\n    {a}\n    &nbsp;/&nbsp;\n    {b}\n  </p>\n)",
+    "const a = <p>{a}&nbsp;{'/'}&nbsp;{b}</p>",
+    "const a = <p>{a}&#160;{'/'}&#160;{b}</p>",
+    "const a = (\n  <p>\n    {a}&nbsp;{'/'}&nbsp;\n    {b}\n  </p>\n)",
+    "const a = (\n  <p>\n    {a}&nbsp;\n    {'/'}\n    &nbsp;{b}\n  </p>\n)"
   ],
   "pass": [
     "const a = <b>Failure</b>",
@@ -89,6 +93,8 @@
     "const a = <b className={cn('w-1/2', x)} />",
     "const a = (\n  <p>\n    {a}\n    {'/'} {b}\n  </p>\n)",
     "const a = (\n  <p>\n                {a}\n                {'/'} {b}\n  </p>\n)",
-    "const a = <p>{a}{`/`}{b}</p>"
+    "const a = <p>{a}{`/`}{b}</p>",
+    "const a = <p>{a}&nbsp;{'/'}{b}</p>",
+    "const a = (\n  <p>\n    {a}\n    &nbsp;\n    {'/'}{b}\n  </p>\n)"
   ]
 }
