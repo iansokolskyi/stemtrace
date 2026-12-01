@@ -58,8 +58,8 @@ Workaround: none. The scan time grows with the number of tasks the store holds (
 ## The graph list recomputes the flow order under one store lock hold
 
 After new events arrive, the next `GET /api/graphs` (the Flows page and the search palette read
-it) recomputes the order and times of every flow in one store lock hold: up to about 1 s at
-100,000 tasks (100,000 one-task flows, measured on a 2-vCPU host; see
+it) recomputes the order and times of every flow in one store lock hold: about 0.6 s to 0.8 s at
+100,000 tasks (100,000 one-task flows, 3 runs on a 2-vCPU host; see
 [Graphs](graphs.md#freshness-and-clock-skew)). After each recompute, the next one waits at least
 1 s or as long as that recompute took. Any graph-list request also walks each flow added since the
 last recompute under the lock. Event intake waits during these holds. Between recomputes, the list
