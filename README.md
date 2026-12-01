@@ -16,6 +16,8 @@
 
 > **Flower shows you what exists. Stemtrace shows you what happened.**
 
+![The stemtrace Overview: runs per minute, failure rate, p95 runtime and queue wait, workers online and anomalies, a runs-per-5-minutes chart, the failures table and the workers strip](https://raw.githubusercontent.com/iansokolskyi/stemtrace/main/docs/images/overview.png)
+
 Stemtrace captures your task executions as a graph: visualize parent→child flows, see retry chains, track groups and chords, all without adding any new infrastructure.
 
 It records each task's lifecycle (sent, started, retried, finished) with its arguments, result
