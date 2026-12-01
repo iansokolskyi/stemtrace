@@ -1,4 +1,4 @@
-"""Anomaly classification: stuck, interrupted and unregistered tasks (pure, clock injected).
+"""Anomaly classification: stuck, interrupted and unregistered tasks (no I/O, clock injected).
 
 Takes plain facts about each task node, per-name runtime stats, the workers'
 event timeline and what the worker registry knows, and returns at most one

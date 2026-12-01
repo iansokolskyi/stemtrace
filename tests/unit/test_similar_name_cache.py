@@ -1,6 +1,7 @@
 """``SimilarNameCache``: similar names are scored once per set of live names (D5)."""
 
 import random
+import sys
 import threading
 from typing import Any
 
@@ -128,6 +129,52 @@ def test_concurrent_lookups_score_each_name_once(scored: list[str]) -> None:
 
     assert len(results) == 4
     assert len(scored) == 20
+
+
+def test_concurrent_lookups_on_changing_live_sets_answer_for_their_own_set() -> None:
+    """Threads that alternate two live sets never fail and never get the other set's answer.
+
+    A tiny switch interval makes the threads interleave inside ``lookup``; without the
+    lock this raises KeyError or stores an answer scored against the other set.
+    """
+    live_a = frozenset(f"app.mod.task_{i}" for i in range(150))
+    live_b = frozenset(f"app.mod.job_{i}" for i in range(150))
+    names = [f"app.mod.task_{i}x" for i in range(20)] + [
+        f"app.mod.job_{i}x" for i in range(20)
+    ]
+    expected = {
+        live: {name: _similar_name(name, _live_by_module(live)) for name in names}
+        for live in (live_a, live_b)
+    }
+    assert expected[live_a] != expected[live_b]
+    cache = SimilarNameCache()
+    errors: list[BaseException] = []
+    wrong: list[str] = []
+
+    def run(live: frozenset[str]) -> None:
+        for _ in range(5):
+            try:
+                got = cache.lookup(names, live)
+            except BaseException as exc:  # noqa: BLE001  # any failure is the finding
+                errors.append(exc)
+                continue
+            wrong.extend(n for n in names if got[n] != expected[live][n])
+
+    previous = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    try:
+        threads = [
+            threading.Thread(target=run, args=(live,)) for live in (live_a, live_b) * 2
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(60)
+    finally:
+        sys.setswitchinterval(previous)
+
+    assert errors == []
+    assert wrong == []
 
 
 # --- The evaluator keeps one cache across requests ------------------------------
