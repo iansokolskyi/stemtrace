@@ -288,18 +288,31 @@ class StemtraceExtension:
 
         @asynccontextmanager
         async def _wrapped(app: Any) -> AsyncIterator[Any]:
+            # The first lifespan owns the loop, consumer and probe; a nested one only
+            # logs (start_broadcast_loop warns) and must not restart or stop them.
+            owner = not self._ws_manager.is_broadcasting
             await self._ws_manager.start_broadcast_loop()
-            if self._consumer is not None:
-                self._consumer.start()
-            self._inspect_probe.start()
+            if owner:
+                try:
+                    if self._consumer is not None:
+                        self._consumer.start()
+                    self._inspect_probe.start()
+                except BaseException:
+                    # A failed startup must not leave a dead loop that later lifespans keep
+                    self._inspect_probe.stop()
+                    if self._consumer is not None:
+                        self._consumer.stop()
+                    await self._ws_manager.stop_broadcast_loop()
+                    raise
             try:
                 async with original(app) as state:
                     yield state
             finally:
-                self._inspect_probe.stop()
-                if self._consumer is not None:
-                    self._consumer.stop()
-                await self._ws_manager.stop_broadcast_loop()
+                if owner:
+                    self._inspect_probe.stop()
+                    if self._consumer is not None:
+                        self._consumer.stop()
+                    await self._ws_manager.stop_broadcast_loop()
 
         return _wrapped
 

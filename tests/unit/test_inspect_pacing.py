@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from kombu.exceptions import OperationalError
 
+from stemtrace.core.events import TaskEvent, TaskState
 from stemtrace.server.api import routes
 from stemtrace.server.api.routes import create_api_router
 from stemtrace.server.inspect_probe import InspectProbe
@@ -501,3 +502,42 @@ def test_i10_the_router_wires_the_clear_before_the_probe_trigger(
     registry.register_worker("w9@host", 9, ["app.t"])
 
     assert ready_in_at_trigger == [routes._INSPECT_REFRESH_MIN_INTERVAL_SECONDS]
+
+
+# --- List and detail reads never refresh inspect (#256 D4) ---------------------------
+
+_POLLS = [
+    "/api/tasks",
+    "/api/graphs",
+    "/api/graphs/t1",
+    "/api/tasks/t1",
+    "/api/tasks/t1/children",
+]
+
+
+@pytest.mark.parametrize("path", _POLLS)
+def test_list_and_detail_polls_send_no_inspect(
+    path: str, broker: Broker, clock: Clock
+) -> None:
+    store = GraphStore()
+    store.add_event(
+        TaskEvent(
+            task_id="t1",
+            name="app.t",
+            state=TaskState.PENDING,
+            timestamp=datetime(2024, 1, 1, tzinfo=timezone.utc),
+        )
+    )
+    app = FastAPI()
+    app.include_router(
+        create_api_router(store, worker_registry=WorkerRegistry(), broker_url=BROKER)
+    )
+    client = TestClient(app)
+
+    for _ in range(3):
+        clock.t += 10
+        assert client.get(path).status_code == 200
+
+    assert (broker.stats_calls, broker.other_calls) == (0, 0)
+    client.get("/api/workers")  # control: the same fixture does see a refresh
+    assert broker.stats_calls == 1

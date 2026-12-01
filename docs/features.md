@@ -46,6 +46,8 @@ page, the API endpoints behind it and its limits.
 stemtrace uses **Celery inspect** on demand to populate workers and registered tasks, so those
 pages work even if the server missed `worker_ready` events.
 
+Loading the Workers page, the Registry page or the anomalies list triggers an inspect. Loading the tasks list, the graphs list, a graph or a task's detail doesn't.
+
 - The server also runs inspect in the background, without a page load: once when it starts
   (`stemtrace server` and `StemtraceExtension`), and when it learns a worker nodename it didn't
   have: a `worker_ready` event, the first task event from a nodename that never registered, or an
@@ -106,7 +108,7 @@ pages work even if the server missed `worker_ready` events.
   nodename (an old worker) counts for no worker. Both times come from the worker host's clock.
   Limitations:
   - The number can read high. A run whose final event never reached the server, for example after
-    a `kill -9`, stays `STARTED` and counts until a new `worker_ready` for that nodename.
+    a `kill -9` or a publish that failed while the broker was unreachable, stays `STARTED` and counts until a new `worker_ready` for that nodename.
   - The number can read low. A task whose `STARTED` event the server never received has no
     record (on RabbitMQ: events sent before the server's queue existed or older than its TTL; on Redis: events past the stream's retention), and when the server
     drops the oldest flows at its node limit, their running tasks stop counting.
@@ -342,7 +344,7 @@ Limitations:
   tell which start goes with which end. That happens when Celery delivers a finished attempt to
   the same worker again (a Redis visibility-timeout redelivery), or announces REVOKED for a run
   that already finished (`revoke(terminate=True)`). While the run delivered again is still
-  running, its runtime can be wrong until it ends. If Celery then retries that attempt,
+  running on that worker, both fields are empty, so the task adds no runtime sample. If Celery then retries that attempt,
   `total_runtime_ms` can leave out the runs before the retry. Workers up to 0.4.0 send no `hostname`, so
   their events are paired as before.
 - Workers up to 0.4.0 send no `hostname`, and the main-process FAILURE of workers up to 0.4.1
@@ -559,6 +561,12 @@ other live name scores the same. Names that differ only in case are compared as 
 with no module (no dot).
 `celery.*` names and the names of stopped workers are never suggested. The hint is a guess:
 `send_email` gets `send_emails` even when they are different tasks.
+
+The server scores an unregistered name once and reuses the result while the name stays
+unregistered in consecutive checks and the set of registered names is unchanged, so repeated
+checks are cheap. The first check after that set changes, or one that sees a name that was not in
+the previous check (for that name only), scores every candidate and can take
+seconds when there are hundreds of unregistered names and thousands of registered ones.
 
 ### Settings
 
