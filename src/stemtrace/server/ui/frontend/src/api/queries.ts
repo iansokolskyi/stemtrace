@@ -106,7 +106,7 @@ export function useExecutions(params: FetchExecutionsParams, options: { enabled?
 /**
  * The task detail. It polls at POLL_INTERVAL while the WebSocket is down. With `watchAnomaly` (the
  * Task page) it also polls, connected or not, while the task is not terminal or carries an
- * anomaly: stuck, interrupted and no-workers anomalies start and end with no task event, so the
+ * anomaly: stuck, interrupted and unregistered anomalies start and end with no task event, so the
  * socket never invalidates for them. A terminal task with no anomaly is left to the socket.
  */
 export function useTask(taskId: string, options?: { watchAnomaly?: boolean }) {
@@ -122,6 +122,8 @@ export function useTask(taskId: string, options?: { watchAnomaly?: boolean }) {
       if (isNotFound(query.state.error)) return false
       if (!isConnected) return POLL_INTERVAL
       const detail = query.state.data
+      // The server attaches anomalies only to non-terminal tasks, so `anomaly_detail` on a terminal
+      // task is data held from before it finished; it keeps polling until a refetch clears it.
       const quiet =
         !watchAnomaly ||
         (detail !== undefined && TERMINAL_STATES.has(detail.task.state) && !detail.anomaly_detail)

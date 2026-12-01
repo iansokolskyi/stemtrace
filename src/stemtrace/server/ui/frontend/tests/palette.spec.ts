@@ -208,6 +208,23 @@ test.describe('groups, drawer, errors and layouts', () => {
     await expect(dialog(page).getByRole('group', { name: 'Task IDs' })).toBeVisible()
   })
 
+  test('a task id row whose name ends in its state word renders without key warnings', async ({
+    page,
+  }) => {
+    const twin = createSuccessTask('shop.orders.Success')
+    mockApi.addTasks([twin])
+    const problems: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(message.text())
+    })
+    await loadPage(page)
+    await openPalette(page)
+    await page.keyboard.type(twin.task_id)
+    const option = options(page).filter({ hasText: twin.task_id })
+    await expect(option.locator('span.truncate')).toHaveText(['Success', 'Success'])
+    expect(problems.filter((text) => text.includes('same key'))).toEqual([])
+  })
+
   test('escape closes the palette and leaves the open drawer open', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 800 })
     await loadPage(page)
