@@ -98,12 +98,17 @@ class RunRecord:
     latest_exception_type: str | None = None
 
     @classmethod
-    def from_node(cls, node: TaskNode) -> RunRecord | None:
-        """Build the record of a TASK node; None for GROUP/CHORD or an empty node."""
+    def from_node(cls, node: TaskNode, *, with_times: bool = True) -> RunRecord | None:
+        """Build the record of a TASK node; None for GROUP/CHORD or an empty node.
+
+        ``with_times=False`` leaves ``runtime_ms`` and ``queue_wait_ms`` None: both
+        scan every event of the node, so the store fills them on read (``with_times``).
+        """
         facts = node.run_facts()
         current, last_updated = facts.state_event, node.last_updated
         if node.node_type != NodeType.TASK or current is None or last_updated is None:
             return None
+        done = with_times and node.state in TERMINAL_STATES
         return cls(
             task_id=node.task_id,
             name=node.name,
@@ -118,14 +123,10 @@ class RunRecord:
             exception_message=_first_line(node.exception_text)
             if node.state == TaskState.FAILURE
             else None,
-            # Same reason: run_times() scans and sorts every event, so only a
-            # terminal task reads it: no calls while it runs, then one per event
-            # that arrives after the terminal one (usually none).
-            runtime_ms=node.runtime_ms if node.state in TERMINAL_STATES else None,
-            # The wait scans the events too, and a late sent event moves it, so it
-            # is read on every event of a terminal task and never carried forward
-            # from STARTED.
-            queue_wait_ms=node.queue_wait_ms if node.state in TERMINAL_STATES else None,
+            # run_times() and the wait scan and sort every event, so only a
+            # terminal task reads them, and the store defers that to the readers.
+            runtime_ms=node.runtime_ms if done else None,
+            queue_wait_ms=node.queue_wait_ms if done else None,
             # The rest is O(1): the node keeps the state event and per-attempt
             # and per-parent times as it ingests, so no event scan.
             state_since=current.timestamp,
