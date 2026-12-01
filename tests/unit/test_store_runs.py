@@ -137,11 +137,15 @@ _CAPTURES: dict[str, list[dict[str, Any]]] = json.loads(
 )
 
 
+def _scanned(record: RunRecord | None, node: TaskNode) -> RunRecord | None:
+    return record and record.with_scans(node.events, node.reported_parent_id)
+
+
 def _assert_index_matches_graph(store: GraphStore) -> None:
     """Every record equals one built from the live node now."""
     with store._lock:
         expected = {
-            node.task_id: RunRecord.from_node(node)
+            node.task_id: _scanned(RunRecord.from_node(node), node)
             for node in store._graph.nodes.values()
             if node.node_type == NodeType.TASK
         }
@@ -317,8 +321,9 @@ def test_retry_events_never_read_the_exception_class(
         )
     )
 
-    assert reads == ["t"]
+    assert reads == []  # intake never reads it, not even for the FAILURE event
     assert _records(store)["t"].exception_type == "Final"
+    assert reads == []  # the index gives it
 
 
 def test_record_runtime_is_the_last_runs_not_the_total() -> None:
@@ -901,7 +906,7 @@ def test_record_message_is_none_unless_the_run_failed() -> None:
 def test_retry_events_never_read_the_exception_text(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Like the class, it scans every event: only a FAILURE record may read it."""
+    """Like the class, it scans every event: intake never reads it, a reader's fill does."""
     reads: list[str] = []
     real = TaskNode.exception_text
 
@@ -919,4 +924,5 @@ def test_retry_events_never_read_the_exception_text(
 
     store.add_event(_event("t", TaskState.FAILURE, 200, retries=100, exception="E: x"))
 
-    assert reads == ["t"]
+    assert reads == []
+    assert _records(store)["t"].exception_message == "E: x"

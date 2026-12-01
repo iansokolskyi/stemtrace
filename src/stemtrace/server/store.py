@@ -8,7 +8,6 @@ import heapq
 import operator
 import threading
 import time
-from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, NamedTuple, TypeVar
 
@@ -1288,9 +1287,7 @@ class GraphStore:
     def _index_run(self, task_id: str) -> None:
         """Refresh one task's run record. Call with the lock held."""
         node = self._graph.get_node(task_id)
-        record = (
-            RunRecord.from_node(node, with_times=False) if node is not None else None
-        )
+        record = RunRecord.from_node(node) if node is not None else None
         if record is None:
             self._runs.pop(task_id, None)
             self._stale_times.discard(task_id)
@@ -1314,22 +1311,19 @@ class GraphStore:
         with self._lock:
             rows = dict(self._runs)
             mark = self._graph.birth_mark
+            # A stale mark always has a record and a node (``_index_run`` and
+            # eviction keep them in step), so these lookups cannot miss.
+            nodes = self._graph.nodes
             pending = [
-                (rows[task_id], list(node.events), node.reported_parent_id)
-                for task_id in self._stale_times
-                if (node := self._graph.get_node(task_id)) is not None
-                and task_id in rows
+                (rows[i], list(nodes[i].events), nodes[i].reported_parent_id)
+                for i in self._stale_times
             ]
         if not pending:
             return list(rows.values()), mark
         filled = [
             (
                 record,
-                replace(
-                    record,
-                    runtime_ms=attribution.run_times(events)[0],
-                    queue_wait_ms=attribution.queue_wait_ms(events, parent_id),
-                ),
+                record.with_scans(events, parent_id),
             )
             for record, events, parent_id in pending
         ]
@@ -1428,9 +1422,10 @@ class GraphStore:
             )
 
         # Phase 1, outside the lock: filter and order immutable run records
-        # copied in one O(n) reference copy, so ingestion never waits on the
-        # filter. Phase 2, under the lock: snapshot only the page's live nodes.
-        # Only the slowest-first lists read the runtimes (``sort_key``).
+        # copied in one O(n) reference copy (a sorted list also copies the event
+        # lists of nodes changed since the last fill), so ingestion never waits
+        # on the filter. Phase 2, under the lock: snapshot only the page's live
+        # nodes. Only the slowest-first lists read the runtimes (``sort_key``).
         if sort_key is None:
             with self._lock:
                 rows = list(self._runs.values())

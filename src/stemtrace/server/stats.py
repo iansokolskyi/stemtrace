@@ -14,16 +14,18 @@ from __future__ import annotations
 import heapq
 import re
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Final
 
+from stemtrace.core import attribution
 from stemtrace.core.events import CANCELLED_RETRY_REASON, TaskState
 from stemtrace.core.graph import TERMINAL_STATES, NodeType
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
 
+    from stemtrace.core.events import TaskEvent
     from stemtrace.core.graph import TaskNode
 
 
@@ -98,37 +100,27 @@ class RunRecord:
     latest_exception_type: str | None = None
 
     @classmethod
-    def from_node(cls, node: TaskNode, *, with_times: bool = True) -> RunRecord | None:
+    def from_node(cls, node: TaskNode) -> RunRecord | None:
         """Build the record of a TASK node; None for GROUP/CHORD or an empty node.
 
-        ``with_times=False`` leaves ``runtime_ms`` and ``queue_wait_ms`` None: both
-        scan every event of the node, so the store fills them on read (``with_times``).
+        O(1): the fields that scan every event (``runtime_ms``, ``queue_wait_ms``,
+        ``exception_message``) stay None until ``with_scans``.
         """
         facts = node.run_facts()
         current, last_updated = facts.state_event, node.last_updated
         if node.node_type != NodeType.TASK or current is None or last_updated is None:
             return None
-        done = with_times and node.state in TERMINAL_STATES
         return cls(
             task_id=node.task_id,
             name=node.name,
             state=node.state,
             last_updated=last_updated,
-            # Only failure groups read these. Reading them scans all of the node's
-            # events, and this runs under the store lock on every event, so a
-            # task retrying thousands of times would make ingest quadratic.
-            exception_type=node.exception_type
+            # Only failure groups read the class: from the insert index, as below.
+            exception_type=facts.exception_type
             if node.state == TaskState.FAILURE
             else None,
-            exception_message=_first_line(node.exception_text)
-            if node.state == TaskState.FAILURE
-            else None,
-            # run_times() and the wait scan and sort every event, so only a
-            # terminal task reads them, and the store defers that to the readers.
-            runtime_ms=node.runtime_ms if done else None,
-            queue_wait_ms=node.queue_wait_ms if done else None,
-            # The rest is O(1): the node keeps the state event and per-attempt
-            # and per-parent times as it ingests, so no event scan.
+            # The node keeps the state event and per-attempt and per-parent times
+            # as it ingests, so none of the rest scans events.
             state_since=current.timestamp,
             state_host=current.hostname,
             cancelled=current.state == TaskState.RETRY
@@ -140,6 +132,26 @@ class RunRecord:
             hostname=facts.hostname,
             queue=facts.queue,
             latest_exception_type=facts.exception_type,
+        )
+
+    def with_scans(
+        self, events: list[TaskEvent], reported_parent_id: str | None
+    ) -> RunRecord:
+        """A copy with the fields that scan every event, for a terminal task.
+
+        Each scans and sorts ``events``, so the store calls this on read, never
+        per event (a task retrying thousands of times would make ingest quadratic).
+        """
+        if self.state not in TERMINAL_STATES:
+            return self
+        failed = self.state == TaskState.FAILURE
+        return replace(
+            self,
+            runtime_ms=attribution.run_times(events)[0],
+            queue_wait_ms=attribution.queue_wait_ms(events, reported_parent_id),
+            exception_message=_first_line(attribution.failure_text(events))
+            if failed
+            else None,
         )
 
 
