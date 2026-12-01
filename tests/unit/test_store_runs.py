@@ -137,11 +137,15 @@ _CAPTURES: dict[str, list[dict[str, Any]]] = json.loads(
 )
 
 
+def _scanned(record: RunRecord | None, node: TaskNode) -> RunRecord | None:
+    return record and record.with_scans(node.events, node.reported_parent_id)
+
+
 def _assert_index_matches_graph(store: GraphStore) -> None:
     """Every record equals one built from the live node now."""
     with store._lock:
         expected = {
-            node.task_id: RunRecord.from_node(node)
+            node.task_id: _scanned(RunRecord.from_node(node), node)
             for node in store._graph.nodes.values()
             if node.node_type == NodeType.TASK
         }
@@ -283,14 +287,11 @@ def test_retry_events_never_read_the_exception_class(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Reading it scans every event: on each event under the lock, ingest went quadratic."""
-    reads: list[str] = []
-    real = TaskNode.exception_type
-
-    def counting(node: TaskNode) -> str | None:
-        reads.append(node.task_id)
-        return real.fget(node)  # type: ignore[attr-defined, no-any-return]  # a property
-
-    monkeypatch.setattr(TaskNode, "exception_type", property(counting))
+    monkeypatch.setattr(
+        TaskNode,
+        "exception_type",
+        property(lambda node: pytest.fail("exception_type was read")),
+    )
     store = GraphStore()
     for i in range(200):
         state = TaskState.STARTED if i % 2 == 0 else TaskState.RETRY
@@ -304,7 +305,6 @@ def test_retry_events_never_read_the_exception_class(
                 exception_type="E",
             )
         )
-    assert reads == []
 
     store.add_event(
         TaskEvent(
@@ -317,8 +317,7 @@ def test_retry_events_never_read_the_exception_class(
         )
     )
 
-    assert reads == ["t"]
-    assert _records(store)["t"].exception_type == "Final"
+    assert _records(store)["t"].exception_type == "Final"  # from the index
 
 
 def test_record_runtime_is_the_last_runs_not_the_total() -> None:
@@ -413,8 +412,10 @@ def test_non_terminal_events_never_compute_run_times(
         )
     )
 
-    assert len(calls) == 1
+    assert calls == []  # intake never scans; the first read does, once
+
     assert _records(store)["t"].runtime_ms == 7000
+    assert len(calls) == 1
 
 
 def _run_event(
@@ -896,25 +897,13 @@ def test_record_message_is_none_unless_the_run_failed() -> None:
     assert _records(store)["t"].exception_message is None
 
 
-def test_retry_events_never_read_the_exception_text(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Like the class, it scans every event: only a FAILURE record may read it."""
-    reads: list[str] = []
-    real = TaskNode.exception_text
-
-    def counting(node: TaskNode) -> str | None:
-        reads.append(node.task_id)
-        return real.fget(node)  # type: ignore[attr-defined, no-any-return]  # a property
-
-    monkeypatch.setattr(TaskNode, "exception_text", property(counting))
+def test_failure_message_after_many_retries_is_the_failures_text() -> None:
     store = GraphStore()
     for i in range(100):
         store.add_event(
             _event("t", TaskState.RETRY, i, retries=i, exception="E: retrying")
         )
-    assert reads == []
 
     store.add_event(_event("t", TaskState.FAILURE, 200, retries=100, exception="E: x"))
 
-    assert reads == ["t"]
+    assert _records(store)["t"].exception_message == "E: x"
