@@ -31,9 +31,12 @@ REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/15")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TIMEOUT_S = 40
 READY_DELAY_S = 3
-# One shared interval (2 s) plus one attempt (three 0.5 s calls), with margin.
 FLEET = "no_workers_online"
-CONFIRM_BOUND_S = 8.0
+# The confirm comes after the first request's own attempt (about 1.6 s), one shared
+# interval (2 s) and the probe's attempt (about 1.5 s): 5.1 s idle, 7.4 s under
+# two CPU burners on a 2-vCPU host (18 runs). Three times the idle figure, so a
+# slow runner passes, while a confirm that never comes fails.
+CONFIRM_BOUND_S = 15.0
 BROADCASTS = 25
 MISSED_BROADCAST = 8  # the one broadcast the worker is stopped across
 BROADCAST_GAP_S = 2.1  # just over the interval two misses need
