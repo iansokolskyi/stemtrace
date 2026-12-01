@@ -184,38 +184,6 @@ test.describe('Shared error notice', () => {
     await expect(page.getByTestId('notice')).toHaveCount(0)
   })
 
-  test('a second click on Retry while it works sends no second request', async ({ page }) => {
-    await page.routeWebSocket(/\/ws$/, () => {})
-    const api = await setupMockApi(page, { useDefaults: false })
-    api.setWorkers([worker])
-    let phase: 'down' | 'held' = 'down'
-    let release: () => void = () => {}
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    let held = 0
-    await page.route(/\/api\/workers$/, async (route) => {
-      if (phase === 'down') return route.fulfill({ status: 500, body: 'x' })
-      held += 1
-      await gate
-      return route.fallback()
-    })
-    await page.goto('/workers')
-    const retry = page.getByRole('button', { name: 'Retry', exact: true })
-    await expect(retry).toBeVisible(AFTER_RETRIES)
-    phase = 'held'
-    await retry.click()
-    const working = page.getByRole('button', { name: 'Retrying\u2026' })
-    await expect(working).toHaveAttribute('aria-disabled', 'true')
-    await expect.poll(() => held).toBe(1)
-    // aria-disabled is not `disabled`: a forced click reaches the handler, as a keypress would
-    await working.click({ force: true })
-    await working.click({ force: true })
-    release()
-    await expect(page.getByRole('link', { name: HOST })).toBeVisible()
-    expect(held).toBe(1)
-  })
-
   test('the triage panel runs list shows the same notice', async ({ page }) => {
     await page.routeWebSocket(/\/ws$/, () => {})
     const api = await setupMockApi(page)
@@ -579,6 +547,42 @@ test.describe('A failed refresh keeps what the page shows', () => {
       await expect(c.ready(page)).toBeVisible()
     })
   }
+
+  test('a second click on Retry while it works sends no second request', async ({ page }) => {
+    // With data held, `refetch()` restarts a request in flight, so only the button's own guard
+    // keeps a second click from sending another one
+    await page.clock.install()
+    await withWorker(page)
+    await page.goto('/workers')
+    await expect(page.getByRole('link', { name: HOST })).toBeVisible()
+    const fail = (route: Route) => route.fulfill({ status: 503, body: 'x' })
+    await page.route(/\/api\/workers$/, fail)
+    await page.clock.runFor(38_000)
+    const line = page.getByTestId('stale-line')
+    await expect(line).toBeVisible()
+
+    await page.unroute(/\/api\/workers$/, fail)
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let asked = 0
+    await page.route(/\/api\/workers$/, async (route) => {
+      asked += 1
+      await gate
+      return route.fallback()
+    })
+    await line.getByRole('button', { name: 'Retry', exact: true }).click()
+    const working = line.getByRole('button', { name: 'Retrying\u2026' })
+    await expect(working).toHaveAttribute('aria-disabled', 'true')
+    await expect.poll(() => asked).toBe(1)
+    // aria-disabled is not `disabled`: a forced click reaches the handler, as a keypress would
+    await working.click({ force: true })
+    await working.click({ force: true })
+    release()
+    await expect(line).toHaveCount(0)
+    expect(asked).toBe(1)
+  })
 
   test('a failed next page keeps the loaded rows and says so at the end of the list', async ({
     page,
