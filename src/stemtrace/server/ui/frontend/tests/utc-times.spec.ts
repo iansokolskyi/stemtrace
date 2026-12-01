@@ -120,6 +120,12 @@ async function mockOverviewPage(page: Page): Promise<{ failedId: string; firstSe
   return { failedId, firstSeen }
 }
 
+/** A panel with one time names the zone on that value only: nowhere else in the panel says UTC. */
+async function expectZoneOnlyOnTheValue(page: Page, value: string): Promise<void> {
+  const text = await page.getByTestId('triage-panel').innerText()
+  expect(text.replaceAll(value, '').includes(ZONE), text).toBe(false)
+}
+
 test.describe('Triage panel times in a zone ahead of UTC', () => {
   test('the exception panel reads First seen in UTC with the zone', async ({ page }) => {
     await mockOverviewPage(page)
@@ -130,6 +136,7 @@ test.describe('Triage panel times in a zone ahead of UTC', () => {
     await expect(page.getByTestId('triage-panel')).toContainText(
       `${utcDate(first)} ${utc(first)} UTC`,
     )
+    await expectZoneOnlyOnTheValue(page, `${utcDate(first)} ${utc(first)} UTC`)
   })
 
   test('the task panel reads First seen in UTC with the zone', async ({ page }) => {
@@ -138,6 +145,7 @@ test.describe('Triage panel times in a zone ahead of UTC', () => {
     await expect(page.getByTestId('triage-panel')).toContainText(
       `${utcDate(firstSeen)} ${utc(firstSeen)} UTC`,
     )
+    await expectZoneOnlyOnTheValue(page, `${utcDate(firstSeen)} ${utc(firstSeen)} UTC`)
   })
 })
 
