@@ -287,14 +287,11 @@ def test_retry_events_never_read_the_exception_class(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Reading it scans every event: on each event under the lock, ingest went quadratic."""
-    reads: list[str] = []
-    real = TaskNode.exception_type
-
-    def counting(node: TaskNode) -> str | None:
-        reads.append(node.task_id)
-        return real.fget(node)  # type: ignore[attr-defined, no-any-return]  # a property
-
-    monkeypatch.setattr(TaskNode, "exception_type", property(counting))
+    monkeypatch.setattr(
+        TaskNode,
+        "exception_type",
+        property(lambda node: pytest.fail("exception_type was read")),
+    )
     store = GraphStore()
     for i in range(200):
         state = TaskState.STARTED if i % 2 == 0 else TaskState.RETRY
@@ -308,7 +305,6 @@ def test_retry_events_never_read_the_exception_class(
                 exception_type="E",
             )
         )
-    assert reads == []
 
     store.add_event(
         TaskEvent(
@@ -321,9 +317,7 @@ def test_retry_events_never_read_the_exception_class(
         )
     )
 
-    assert reads == []  # intake never reads it, not even for the FAILURE event
-    assert _records(store)["t"].exception_type == "Final"
-    assert reads == []  # the index gives it
+    assert _records(store)["t"].exception_type == "Final"  # from the index
 
 
 def test_record_runtime_is_the_last_runs_not_the_total() -> None:
@@ -906,23 +900,18 @@ def test_record_message_is_none_unless_the_run_failed() -> None:
 def test_retry_events_never_read_the_exception_text(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Like the class, it scans every event: intake never reads it, a reader's fill does."""
-    reads: list[str] = []
-    real = TaskNode.exception_text
-
-    def counting(node: TaskNode) -> str | None:
-        reads.append(node.task_id)
-        return real.fget(node)  # type: ignore[attr-defined, no-any-return]  # a property
-
-    monkeypatch.setattr(TaskNode, "exception_text", property(counting))
+    """Like the class, it scans every event: the record never reads the node property."""
+    monkeypatch.setattr(
+        TaskNode,
+        "exception_text",
+        property(lambda node: pytest.fail("exception_text was read")),
+    )
     store = GraphStore()
     for i in range(100):
         store.add_event(
             _event("t", TaskState.RETRY, i, retries=i, exception="E: retrying")
         )
-    assert reads == []
 
     store.add_event(_event("t", TaskState.FAILURE, 200, retries=100, exception="E: x"))
 
-    assert reads == []
     assert _records(store)["t"].exception_message == "E: x"
