@@ -1,1 +1,1 @@
-- The task page keeps refreshing a task that carries an anomaly, even while the live connection is up, so a stuck task's callout clears when the anomaly resolves.
+- While the live connection is up, the task page refreshes a task every 5 seconds as long as the task is not finished or shows an anomaly. A running task that becomes stuck or interrupted now gets its callout, and the callout clears when the anomaly resolves, with no event from the task. A finished task without an anomaly isn't polled.

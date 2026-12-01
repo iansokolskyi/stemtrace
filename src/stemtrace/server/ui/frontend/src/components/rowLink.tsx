@@ -11,14 +11,16 @@ export function rowLink(className?: string): { className: string; 'data-row-link
 
 /**
  * Clicks the row's link for a raised element that sits outside it (the link serves the keyboard).
- * The click keeps the modifiers (Ctrl, Cmd and Shift open a new tab or window); a middle click
- * opens a new tab, as a middle click on the link itself does.
+ * The click keeps the modifiers (Ctrl, Cmd and Shift open a new tab or window). A middle click
+ * opens a new tab only when the row link is an anchor; on a button row it does nothing, as a
+ * middle click on that button does.
  */
 function openRow(event: MouseEvent<HTMLElement>): void {
   const middle = event.button === 1
   for (let el = event.currentTarget.parentElement; el; el = el.parentElement) {
     const link = el.querySelector<HTMLElement>('[data-row-link]')
     if (link) {
+      if (middle && !(link instanceof HTMLAnchorElement)) return
       link.dispatchEvent(
         new window.MouseEvent('click', {
           bubbles: true,

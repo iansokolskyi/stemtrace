@@ -365,6 +365,18 @@ test.describe('A raised element in a row keeps the click modifier', () => {
     expect(page.url()).toBe(before)
   })
 
+  test('a middle click on a raised element in a button row does nothing', async ({ page }) => {
+    await openOverview(page)
+    const table = page.getByRole('table', { name: 'Failures' })
+    const name = table.locator('[data-task-last]').first()
+    await name.scrollIntoViewIfNeeded()
+    await name.click({ button: 'middle' })
+    await expect(page.getByTestId('triage-panel')).toHaveCount(0)
+    // The same element still opens the panel on a plain click
+    await name.click()
+    await expect(page.getByTestId('triage-panel')).toBeVisible()
+  })
+
   test('a plain click on the worker tag still opens the row in this tab', async ({ page }) => {
     const tag = await openRegistry(page)
     await tag.click()

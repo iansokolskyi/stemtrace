@@ -127,16 +127,18 @@ class Scanner {
    * line break, or one holding an `&nbsp;`, since JSX drops only spaces and tabs at a line break.
    */
   spaceRun(index, direction) {
-    const near =
-      direction < 0
-        ? this.text.slice(Math.max(0, index - 48), index)
-        : this.text.slice(index, index + 48)
-    const text = near.replace(/&nbsp;|&#160;|&#xa0;/gi, '\u00a0')
-    let at = direction < 0 ? text.length - 1 : 0
+    let at = direction < 0 ? index - 1 : index
     let run = ''
-    while (at >= 0 && at < text.length && /\s/.test(text[at])) {
-      run += text[at]
-      at += direction
+    for (;;) {
+      const rest = direction < 0 ? this.text.slice(0, at + 1) : this.text.slice(at)
+      const entity = (direction < 0 ? /&(?:nbsp|#160|#xa0);$/i : /^&(?:nbsp|#160|#xa0);/i).exec(rest)
+      if (entity) {
+        run += '\u00a0'
+        at += direction * entity[0].length
+      } else if (at >= 0 && at < this.text.length && /\s/.test(this.text[at])) {
+        run += this.text[at]
+        at += direction
+      } else break
     }
     // A line break drops the spaces and tabs around it, but an nbsp stays
     return run.includes('\n') ? run.includes('\u00a0') : run !== ''

@@ -13,6 +13,7 @@ import {
 } from '@tanstack/react-query'
 import { isNotFound } from '@/api/client'
 import { useWebSocketContext } from '@/hooks/WebSocketContext'
+import { TERMINAL_STATES } from '@/utils/events'
 import {
   type ExecutionListResponse,
   type FetchExecutionsParams,
@@ -109,11 +110,16 @@ export function useTask(taskId: string) {
     queryKey: ['tasks', taskId],
     queryFn: () => fetchTask(taskId),
     enabled: !!taskId,
-    // Poll when WS is disconnected, or while the task carries an anomaly (a stuck task sends no
-    // events, so the callout would go stale); a task that is no longer stored won't come back
+    // Polls at POLL_INTERVAL while the WebSocket is down, or while the task is not terminal or
+    // carries an anomaly, connected or not: stuck, interrupted and no-workers anomalies start and
+    // end with no task event, so the socket never invalidates for them. A terminal task with no
+    // anomaly is left to the socket; a task that is no longer stored won't come back.
     refetchInterval: (query) => {
       if (isNotFound(query.state.error)) return false
-      return isConnected && !query.state.data?.anomaly_detail ? false : POLL_INTERVAL
+      const detail = query.state.data
+      const quiet =
+        detail !== undefined && TERMINAL_STATES.has(detail.task.state) && !detail.anomaly_detail
+      return isConnected && quiet ? false : POLL_INTERVAL
     },
   })
 }

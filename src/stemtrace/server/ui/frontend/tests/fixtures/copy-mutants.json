@@ -95,6 +95,7 @@
     "const a = (\n  <p>\n                {a}\n                {'/'} {b}\n  </p>\n)",
     "const a = <p>{a}{`/`}{b}</p>",
     "const a = <p>{a}&nbsp;{'/'}{b}</p>",
-    "const a = (\n  <p>\n    {a}\n    &nbsp;\n    {'/'}{b}\n  </p>\n)"
+    "const a = (\n  <p>\n    {a}\n    &nbsp;\n    {'/'}{b}\n  </p>\n)",
+    "const a = (\n  <p>\n                                                            {a}\n                                                            {'/'} {b}\n  </p>\n)"
   ]
 }

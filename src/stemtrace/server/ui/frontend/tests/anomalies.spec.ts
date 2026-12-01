@@ -418,6 +418,42 @@ test.describe('Task page callout', () => {
     await expect(page.getByTestId('anomaly-callout')).toHaveCount(0)
   })
 
+  for (const [kind, task, anomaly] of [
+    ['stuck', stuckTask, stuck],
+    ['interrupted', lostTask, interrupted],
+  ] as const) {
+    test(`a running task that becomes ${kind} gets the callout while the WebSocket is live`, async ({
+      page,
+    }) => {
+      await page.clock.install()
+      const api = await open(page, [], `/tasks/${task.task_id}`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.getByTestId('anomaly-callout')).toHaveCount(0)
+      api.setAnomalies([anomaly])
+      await page.clock.runFor(12_000)
+      await expect(page.getByTestId('anomaly-callout')).toBeVisible()
+    })
+  }
+
+  test('a finished task without an anomaly makes no polling requests while the WebSocket is live', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    const done = createSuccessTask('billing.invoices.send_receipt')
+    const asked: string[] = []
+    page.on('request', (r) => {
+      if (r.url().includes(`/api/tasks/${done.task_id}`)) asked.push(r.url())
+    })
+    const api = await open(page, [], '/anomalies')
+    api.addTask(done)
+    await page.goto(`/tasks/${done.task_id}`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const before = asked.length
+    expect(before).toBeGreaterThan(0)
+    await page.clock.runFor(12_000)
+    expect(asked.length).toBe(before)
+  })
+
   test('an interrupted task names the stopped worker', async ({ page }) => {
     await open(page, [interrupted], `/tasks/${lostTask.task_id}`)
     const callout = page.getByTestId('anomaly-callout')
