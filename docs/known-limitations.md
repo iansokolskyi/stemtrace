@@ -13,7 +13,7 @@ in a chain no longer fail with a stack error and lay out up to 20,000 tasks, but
 cost still grows with the number of tasks.
 
 Workaround: none in the flow page. [Executions](ui.md#executions) draws only the rows on
-screen, so you can still find the flow's tasks there by task name, group or time window.
+screen, so you can still find the flow's tasks there by task name, task group or time window.
 Planned for 0.5.x: a virtualized Timeline and a windowed diagram.
 
 ## Eviction can hold the store lock for seconds at a high `max_nodes`
@@ -29,9 +29,12 @@ Planned for 0.5.x: bounded eviction holds.
 
 ## A task with a long retry history slows intake when its final event arrives first
 
-When the final event of a task (such as `SUCCESS`) arrives before the events of its earlier
-attempts, each following event rescans and sorts all the events of that task to read its runtime.
-The runtime scan per event is unchanged in 0.5, so the cost grows with the number of events of that task.
+New in 0.5: the task list keeps each task's last-run runtime and queue wait, and reading them
+rescans all of the task's events. When the final event of a task (such as `SUCCESS`) arrives
+before the events of its earlier attempts, each following event repeats that scan, so intake
+slows as the number of events grows: 1,001 events arriving after the final one took about 1.2 s
+to take in on a 2-vCPU host, against about 0.05 s in 0.4.5. Events in their usual order are not
+affected.
 
 Planned for 0.5.x: an incremental runtime scan.
 
@@ -55,13 +58,16 @@ Workaround: none. The scan time grows with the number of tasks the store holds (
 
 ## The graph list recomputes the flow order under one store lock hold
 
-After new events arrive, the next `GET /api/graphs` (the Flows page) recomputes the order and
-times of every flow in one store lock hold, about 1 s at 100,000 tasks; recomputes are spaced so
-they take at most half the time. The first listing of a flow also walks that flow under the lock.
-Event intake waits during these holds. Between recomputes, the list reads the saved order and
-holds the lock only for short copies.
+After new events arrive, the next `GET /api/graphs` (the Flows page and the search palette read
+it) recomputes the order and times of every flow in one store lock hold: up to about 1 s at
+100,000 tasks (100,000 one-task flows, measured on a 2-vCPU host; see
+[Graphs](graphs.md#freshness-and-clock-skew)). After each recompute, the next one waits at least
+1 s or as long as that recompute took. Any graph-list request also walks each flow added since the
+last recompute under the lock. Event intake waits during these holds. Between recomputes, the list
+reads the saved order and holds the lock only for short copies.
 
-Workaround: keep `max_nodes` near the default of 10,000 if the Flows page is polled often.
+Workaround: keep `max_nodes` near the default of 10,000 if the Flows page stays open while events
+arrive, or if scripts poll `/api/graphs`.
 
 ## Intake into a group with chained members stays slow
 
