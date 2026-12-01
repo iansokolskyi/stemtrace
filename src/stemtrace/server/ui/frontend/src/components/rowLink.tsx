@@ -9,12 +9,27 @@ export function rowLink(className?: string): { className: string; 'data-row-link
   return { className: clsx(className, 'after:absolute after:inset-0'), 'data-row-link': '' }
 }
 
-/** Clicks the row's link, for a raised element that sits outside it (the link serves the keyboard). */
+/**
+ * Clicks the row's link for a raised element that sits outside it (the link serves the keyboard).
+ * The click keeps the modifiers (Ctrl, Cmd and Shift open a new tab or window); a middle click
+ * opens a new tab, as a middle click on the link itself does.
+ */
 function openRow(event: MouseEvent<HTMLElement>): void {
+  const middle = event.button === 1
   for (let el = event.currentTarget.parentElement; el; el = el.parentElement) {
     const link = el.querySelector<HTMLElement>('[data-row-link]')
     if (link) {
-      link.click()
+      link.dispatchEvent(
+        new window.MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          view: window,
+          ctrlKey: event.ctrlKey || middle,
+          metaKey: event.metaKey || middle,
+          shiftKey: event.shiftKey,
+          altKey: event.altKey,
+        }),
+      )
       return
     }
   }
@@ -39,6 +54,9 @@ export function RowTip({
     <span
       role="presentation"
       onClick={openRow}
+      onAuxClick={(event) => {
+        if (event.button === 1) openRow(event)
+      }}
       className={clsx('relative z-1 cursor-pointer', className)}
     >
       <span title={title} data-testid={testId}>

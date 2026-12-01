@@ -307,3 +307,67 @@ test.describe('Task name tooltip on every overlaid row', () => {
     }
   }
 })
+
+test.describe('A raised element in a row keeps the click modifier', () => {
+  test.use({ viewport: { width: 1280, height: 900 } })
+
+  const NAME = 'app.jobs.add'
+
+  async function openRegistry(page: Page): Promise<Locator> {
+    const api = await setupMockApi(page, { useDefaults: false })
+    api.setRegistry([
+      {
+        ...createRegistryEntry(NAME, 0),
+        task_group: 'jobs',
+        status: 'never_run',
+        registered_by: ['worker-1'],
+      },
+    ])
+    await page.goto('/registry')
+    const tag = page
+      .getByRole('table', { name: 'Registry' })
+      .locator('[title="Registers this task"]')
+    await expect(tag).toBeVisible()
+    return tag
+  }
+
+  // Cmd+click opens a tab only on macOS, so Chromium on Linux cannot show it
+  const modifiers = [
+    ['Control', 'Control+click'],
+    ['Shift', 'Shift+click'],
+  ] as const
+
+  for (const [key, name] of modifiers) {
+    test(`${name} on the worker tag opens the row's link in a new tab, not this one`, async ({
+      page,
+      context,
+    }) => {
+      const tag = await openRegistry(page)
+      const before = page.url()
+      const opened = context.waitForEvent('page')
+      await tag.click({ modifiers: [key] })
+      const next = await opened
+      await next.waitForLoadState('domcontentloaded')
+      expect(new URL(next.url()).pathname).toBe('/executions')
+      expect(new URL(next.url()).searchParams.get('name_exact')).toBe(NAME)
+      expect(page.url()).toBe(before)
+    })
+  }
+
+  test('a middle click on the worker tag opens the row in a new tab', async ({ page, context }) => {
+    const tag = await openRegistry(page)
+    const before = page.url()
+    const opened = context.waitForEvent('page')
+    await tag.click({ button: 'middle' })
+    const next = await opened
+    await next.waitForLoadState('domcontentloaded')
+    expect(new URL(next.url()).searchParams.get('name_exact')).toBe(NAME)
+    expect(page.url()).toBe(before)
+  })
+
+  test('a plain click on the worker tag still opens the row in this tab', async ({ page }) => {
+    const tag = await openRegistry(page)
+    await tag.click()
+    await expect(page).toHaveURL(new RegExp(`/executions\\?name_exact=${NAME}`))
+  })
+})
