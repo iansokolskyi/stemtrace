@@ -1,6 +1,6 @@
 import type { TaskEvent } from '@/api/client'
 
-const TERMINAL_STATES = new Set(['SUCCESS', 'FAILURE', 'REVOKED', 'REJECTED', 'IGNORED'])
+export const TERMINAL_STATES = new Set(['SUCCESS', 'FAILURE', 'REVOKED', 'REJECTED', 'IGNORED'])
 
 // Fixed state order for exact timestamp ties. Matches the server's
 // _STATE_ORDER (stemtrace/core/attribution.py), so the UI agrees with the API order.

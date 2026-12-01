@@ -122,15 +122,26 @@ class Scanner {
     }
   }
 
-  /** True when the whitespace run next to `index` (before it for -1, from it for 1) has no line break. */
+  /**
+   * True when JSX keeps a space next to `index` (before it for -1, from it for 1): a run with no
+   * line break, or one holding an `&nbsp;`, since JSX drops only spaces and tabs at a line break.
+   */
   spaceRun(index, direction) {
     let at = direction < 0 ? index - 1 : index
     let run = ''
-    while (at >= 0 && at < this.text.length && /\s/.test(this.text[at])) {
-      run += this.text[at]
-      at += direction
+    for (;;) {
+      const rest = direction < 0 ? this.text.slice(0, at + 1) : this.text.slice(at)
+      const entity = (direction < 0 ? /&(?:nbsp|#160|#xa0);$/i : /^&(?:nbsp|#160|#xa0);/i).exec(rest)
+      if (entity) {
+        run += '\u00a0'
+        at += direction * entity[0].length
+      } else if (at >= 0 && at < this.text.length && /\s/.test(this.text[at])) {
+        run += this.text[at]
+        at += direction
+      } else break
     }
-    return run !== '' && !run.includes('\n')
+    // A line break drops the spaces and tabs around it, but an nbsp stays
+    return run.includes('\n') ? run.includes('\u00a0') : run !== ''
   }
 
   /** `[start of {, end of }]` when the string at `from..to` is a JSX child `{'…'}` on its own, else null. */

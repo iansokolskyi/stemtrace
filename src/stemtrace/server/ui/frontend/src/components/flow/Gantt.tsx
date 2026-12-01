@@ -1,6 +1,7 @@
 import {
   type ReactElement,
   type RefObject,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -14,7 +15,7 @@ import { formatSpan } from '@/utils/format'
 import { activate, shortNamesOf, toneOf, truncate } from './flowFacts'
 import { type FlowLayout, lastNameSegment, type StateCount } from './layoutFlow'
 import { leastTagsWidth, MoreTags } from './MoreTags'
-import { type Bar, MAX_DEPTH, type Timeline, type TimelineRow } from './timeline'
+import { type Bar, buildTimeline, MAX_DEPTH, type Timeline, type TimelineRow } from './timeline'
 
 const ROW_H = 24
 const AXIS_H = 26
@@ -31,11 +32,13 @@ const CHAR_W = 6.6
 const MIN_BAR_W = 3
 /** Least space between two axis tick labels. */
 const AXIS_LABEL_GAP = 6
+/** How often a running task's bar grows. */
+const NOW_TICK_MS = 1000
 
 interface GanttProps {
-  timeline: Timeline
   nodes: Record<string, GraphNode>
   layout: FlowLayout
+  rootId: string
   /** The chosen node: its row is highlighted. */
   selectedId: string
   /** A row was chosen: select `id`, and centre `centreId` in the diagram. */
@@ -79,19 +82,44 @@ function useBoxWidth(): [RefObject<HTMLDivElement | null>, number] {
 }
 
 /**
+ * The Timeline model for the flow. Open bars run to now, so the clock ticks once a second while a
+ * bar is open and stops otherwise; it lives here so a tick redraws the Timeline, not the diagram.
+ */
+function useTimeline(
+  nodes: Record<string, GraphNode>,
+  layout: FlowLayout,
+  rootId: string,
+): Timeline {
+  const [now, setNow] = useState(() => Date.now())
+  const timeline = useMemo(
+    () => buildTimeline(nodes, layout, rootId, now),
+    [nodes, layout, rootId, now],
+  )
+  const anyOpen = timeline.rows.some((row) => row.bar?.open)
+  useEffect(() => {
+    if (!anyOpen) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), NOW_TICK_MS)
+    return () => clearInterval(timer)
+  }, [anyOpen])
+  return timeline
+}
+
+/**
  * The Timeline: a row per task on a shared time axis, bars from the Timeline model (lead-in,
  * earlier attempts, last run), the critical path outlined and joined, and rows that choose a
  * node, or expand a container for "+N more". Drawn at natural size: when the panel is narrower
  * than the drawing it scrolls inside itself, so the page never does.
  */
 export function Gantt({
-  timeline,
   nodes,
   layout,
+  rootId,
   selectedId,
   onSelect,
   onToggleExpanded,
 }: GanttProps): ReactElement {
+  const timeline = useTimeline(nodes, layout, rootId)
   const headingId = useId()
   const hatchRun = useId()
   const hatchTries = useId()
@@ -433,7 +461,7 @@ function GanttRow({
       tabIndex={0}
       role="button"
       aria-label={accessibleName}
-      aria-pressed={row.kind === 'more' ? undefined : selected}
+      aria-current={row.kind !== 'more' && selected ? 'true' : undefined}
       onClick={act}
       onKeyDown={activate(act)}
     >

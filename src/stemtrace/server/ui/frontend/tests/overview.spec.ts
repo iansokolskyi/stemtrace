@@ -582,7 +582,7 @@ test.describe('Overview acceptance', () => {
     await panelOf(page).getByRole('link', { name: 'Open flow' }).click()
     clicks += 1
     await expect(page).toHaveURL(new RegExp(`/flows/${rootId}$`))
-    await expect(flowNode(page, failedId)).toHaveAttribute('aria-pressed', 'true')
+    await expect(flowNode(page, failedId)).toHaveAttribute('aria-current', 'true')
     expect(clicks).toBeLessThanOrEqual(3)
 
     // Back: the Overview with the panel open at the same entry
@@ -1325,12 +1325,18 @@ test.describe('Overview failure message line', () => {
     await expect(panel.locator('dd', { hasText: body })).toHaveText(body)
   })
 
-  test('the exception panel has no Message row for a null or blank message', async ({ page }) => {
-    await openOverview(page, '/?panel=exception%3AValueError', ({ scenario }) => {
-      scenario.failures[0].latest_message = '  '
+  for (const [kind, message] of [
+    ['null', null],
+    ['missing', undefined],
+    ['blank', '  '],
+  ] as const) {
+    test(`the exception panel has no Message row for a ${kind} message`, async ({ page }) => {
+      await openOverview(page, '/?panel=exception%3AValueError', ({ scenario }) => {
+        scenario.failures[0].latest_message = message
+      })
+      const panel = page.getByTestId('triage-panel')
+      await expect(panel).toContainText('Failures')
+      await expect(panel.getByText('Message', { exact: true })).toHaveCount(0)
     })
-    const panel = page.getByTestId('triage-panel')
-    await expect(panel).toContainText('Failures')
-    await expect(panel.getByText('Message', { exact: true })).toHaveCount(0)
-  })
+  }
 })

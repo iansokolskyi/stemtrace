@@ -280,7 +280,8 @@ interface PendingEdge {
 
 /**
  * Lays out the graph under `rootId`. `expanded` holds the containers whose members are all shown.
- * Nothing is placed for a missing root. Each node is placed once, however it is linked.
+ * Nothing is placed for a missing root. A node is placed once for the graphs the server builds;
+ * malformed links (a chord head child that also lists a sibling member) may place it twice.
  */
 export function layoutFlow(
   nodes: Record<string, GraphNode>,

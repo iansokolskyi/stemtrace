@@ -446,7 +446,7 @@ test.describe('Overview view state in the URL', () => {
       if (/\/api\/tasks\?/.test(r.url())) urls.push(r.url())
     })
     await openOverview(page)
-    const id = encodeScope({ kind: 'kpi', state: 'FAILURE', within: '6h', label: 'Failures' })
+    const id = encodeScope({ kind: 'kpi', state: 'FAILURE', within: '6h', label: 'Failure rate' })
     await page.goto(
       `/?panel=${encodeURIComponent(`${formatPanel([{ kind: 'runs', id }])}@s=SUCCESS`)}`,
     )

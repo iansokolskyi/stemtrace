@@ -23,11 +23,17 @@ test.skip(process.env.E2E_MODE === 'real', 'Mock-only test')
 const BASE = Date.UTC(2026, 0, 1)
 const at = (ms: number): string => new Date(BASE + ms).toISOString()
 
-async function openFlow(page: Page, graph: FlowGraph, width = 1280): Promise<void> {
+async function openFlow(
+  page: Page,
+  graph: FlowGraph,
+  width = 1280,
+  liveSocket = false,
+): Promise<void> {
   await page.setViewportSize({ width, height: 900 })
   await setupMockApi(page, { useDefaults: false })
   await serveFlow(page, graph)
-  await page.routeWebSocket(/\/ws$/, (ws) => ws.close())
+  // A socket that stays open keeps the page from polling and reconnecting
+  await page.routeWebSocket(/\/ws$/, (ws) => (liveSocket ? undefined : ws.close()))
   await page.goto(`/flows/${encodeURIComponent(graph.root_id)}`)
   await flowNodes(page).first().waitFor({ state: 'attached' })
 }
@@ -186,11 +192,20 @@ test.describe('choosing from the Timeline', () => {
 
     await row(page, 'c9').click()
 
-    await expect(flowNode(page, 'c9')).toHaveAttribute('aria-pressed', 'true')
+    await expect(flowNode(page, 'c9')).toHaveAttribute('aria-current', 'true')
     await expect(flowNode(page, 'c9')).toBeInViewport()
     expect(await scrollLeft(page)).toBeGreaterThan(300)
     await expect(page.getByRole('complementary', { name: 'Inspector' })).toContainText('step_9')
-    await expect(row(page, 'c9')).toHaveAttribute('aria-pressed', 'true')
+    await expect(row(page, 'c9')).toHaveAttribute('aria-current', 'true')
+  })
+
+  test('a row and a node select, so neither is a pressed toggle', async ({ page }) => {
+    await openFlow(page, timedChain(4))
+    await row(page, 'c2').click()
+    await expect(row(page, 'c2')).toHaveAttribute('aria-current', 'true')
+    await expect(row(page, 'c2')).not.toHaveAttribute('aria-pressed')
+    await expect(flowNode(page, 'c2')).not.toHaveAttribute('aria-pressed')
+    await expect(row(page, 'c1')).not.toHaveAttribute('aria-current')
   })
 
   for (const key of ['Enter', ' ']) {
@@ -200,7 +215,7 @@ test.describe('choosing from the Timeline', () => {
       await row(page, 'c2').focus()
       await page.keyboard.press(key)
 
-      await expect(flowNode(page, 'c2')).toHaveAttribute('aria-pressed', 'true')
+      await expect(flowNode(page, 'c2')).toHaveAttribute('aria-current', 'true')
     })
   }
 
@@ -211,7 +226,7 @@ test.describe('choosing from the Timeline', () => {
 
     await flowNode(page, 'c2').click()
 
-    await expect(row(page, 'c2')).toHaveAttribute('aria-pressed', 'true')
+    await expect(row(page, 'c2')).toHaveAttribute('aria-current', 'true')
     await expect(row(page, 'c2')).toHaveClass(/\bsel\b/)
     await expect(page.locator('[data-testid="gantt-row"].sel')).toHaveCount(1)
   })
@@ -219,7 +234,7 @@ test.describe('choosing from the Timeline', () => {
   test('highlights the first failure on open', async ({ page }) => {
     await openFlow(page, timedChain(5, [3]))
 
-    await expect(row(page, 'c3')).toHaveAttribute('aria-pressed', 'true')
+    await expect(row(page, 'c3')).toHaveAttribute('aria-current', 'true')
   })
 
   test('a "+N more" row expands its container, like the diagram block', async ({ page }) => {
@@ -303,6 +318,64 @@ test.describe('a running task', () => {
 
     await expect.poll(() => runWidth(page)).toBeGreaterThan(first)
     await expect(timelinePanel(page)).toContainText('+10s')
+  })
+
+  test('the one-second clock redraws the Timeline, not the diagram', async ({ page }) => {
+    // Counts the commits that rendered a component. A component that bails out keeps the very
+    // fiber (and its old PerformedWork flag) it had, while a render commits a fresh one.
+    await page.addInitScript(() => {
+      type Fiber = {
+        type?: { name?: string } | null
+        flags: number
+        child: Fiber | null
+        sibling: Fiber | null
+      }
+      const renders: Record<string, number> = {}
+      let previous = new Set<Fiber>()
+      const walk = (fiber: Fiber | null, seen: Set<Fiber>): void => {
+        for (let f = fiber; f; f = f.sibling) {
+          const name = typeof f.type === 'function' ? (f.type as { name: string }).name : undefined
+          if (name) {
+            seen.add(f)
+            if (!previous.has(f) && (f.flags & 1) !== 0) renders[name] = (renders[name] ?? 0) + 1
+          }
+          walk(f.child, seen)
+        }
+      }
+      const noop = (): void => {}
+      Object.assign(window, {
+        __renders: renders,
+        __REACT_DEVTOOLS_GLOBAL_HOOK__: {
+          supportsFiber: true,
+          renderers: new Map(),
+          inject: () => 1,
+          onScheduleFiberRoot: noop,
+          onCommitFiberUnmount: noop,
+          onPostCommitFiberRoot: noop,
+          onCommitFiberRoot: (_id: number, root: { current: Fiber }) => {
+            const seen = new Set<Fiber>()
+            walk(root.current, seen)
+            previous = seen
+          },
+        },
+      })
+    })
+    const renders = (name: string) =>
+      page.evaluate(
+        (n) => (window as unknown as { __renders: Record<string, number> }).__renders[n] ?? 0,
+        name,
+      )
+    await page.clock.install({ time: BASE + 4000 })
+    await openFlow(page, runningFlow(), 1280, true)
+    const first = await runWidth(page)
+    const before = { diagram: await renders('FlowDiagram'), gantt: await renders('Gantt') }
+    expect(before.diagram).toBeGreaterThan(0)
+
+    await page.clock.runFor(5000)
+
+    await expect.poll(() => runWidth(page)).toBeGreaterThan(first)
+    await expect.poll(() => renders('Gantt')).toBeGreaterThanOrEqual(before.gantt + 5)
+    expect(await renders('FlowDiagram')).toBe(before.diagram)
   })
 
   test('starts the one-second clock only while a bar is open', async ({ page }) => {

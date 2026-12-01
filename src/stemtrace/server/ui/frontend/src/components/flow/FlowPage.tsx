@@ -17,15 +17,12 @@ import { layoutFlow, type PlacedContainer, type PlacedNotRun, type PlacedTask } 
 
 type PlacedRect = PlacedTask | PlacedContainer | PlacedNotRun
 
-import { buildTimeline, maxOf, minOf } from './timeline'
+import { maxOf, minOf } from './timeline'
 
 /** Zoom steps above Fit (natural size): 1.0 to 1.4 by 0.2, as the prototype. */
 const ZOOM_STEP = 0.2
 const ZOOM_MIN = 1
 const ZOOM_MAX = 1.4
-
-/** How often a running task's bar grows. */
-const NOW_TICK_MS = 1000
 
 const BUTTON =
   'inline-flex h-[30px] items-center gap-1.5 rounded-[3px] px-3 text-small font-medium whitespace-nowrap bg-raised text-ink hover:bg-press disabled:opacity-45 disabled:hover:bg-raised'
@@ -78,20 +75,6 @@ export function FlowPage({ nodes, rootId, view }: FlowPageProps): ReactElement {
   const isTask = selectedNode && (selectedNode.node_type ?? 'TASK') === 'TASK'
   const taskQuery = useTask(isTask ? selected : '')
   const taskView = useViewState(taskQuery, `tasks/${selected}`, 'task')
-
-  // Open bars run to now: the clock ticks once a second while a bar is open and stops otherwise
-  const [now, setNow] = useState(() => Date.now())
-  const timeline = useMemo(
-    () => buildTimeline(nodes, layout, rootId, now),
-    [nodes, layout, rootId, now],
-  )
-  const anyOpen = timeline.rows.some((row) => row.bar?.open)
-  useEffect(() => {
-    if (!anyOpen) return
-    setNow(Date.now())
-    const timer = setInterval(() => setNow(Date.now()), NOW_TICK_MS)
-    return () => clearInterval(timer)
-  }, [anyOpen])
 
   // By id, built once per layout: a `find` per id is quadratic when many nodes arrive at once.
   // A task wins over a container, a container over a not-run box.
@@ -297,9 +280,9 @@ export function FlowPage({ nodes, rootId, view }: FlowPageProps): ReactElement {
       </div>
 
       <Gantt
-        timeline={timeline}
         nodes={nodes}
         layout={layout}
+        rootId={rootId}
         selectedId={selected}
         onSelect={(id, centreId) => {
           setActed(true)

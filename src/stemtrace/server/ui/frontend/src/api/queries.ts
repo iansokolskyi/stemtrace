@@ -13,6 +13,7 @@ import {
 } from '@tanstack/react-query'
 import { isNotFound } from '@/api/client'
 import { useWebSocketContext } from '@/hooks/WebSocketContext'
+import { TERMINAL_STATES } from '@/utils/events'
 import {
   type ExecutionListResponse,
   type FetchExecutionsParams,
@@ -102,16 +103,30 @@ export function useExecutions(params: FetchExecutionsParams, options: { enabled?
   })
 }
 
-export function useTask(taskId: string) {
+/**
+ * The task detail. It polls at POLL_INTERVAL while the WebSocket is down. With `watchAnomaly` (the
+ * Task page) it also polls, connected or not, while the task is not terminal or carries an
+ * anomaly: stuck, interrupted and no-workers anomalies start and end with no task event, so the
+ * socket never invalidates for them. A terminal task with no anomaly is left to the socket.
+ */
+export function useTask(taskId: string, options?: { watchAnomaly?: boolean }) {
   const { isConnected } = useWebSocketContext()
+  const watchAnomaly = options?.watchAnomaly ?? false
 
   return useQuery<TaskDetailResponse>({
     queryKey: ['tasks', taskId],
     queryFn: () => fetchTask(taskId),
     enabled: !!taskId,
-    // Only poll when WS is disconnected; a task that is no longer stored won't come back
-    refetchInterval: (query) =>
-      isConnected || isNotFound(query.state.error) ? false : POLL_INTERVAL,
+    // A task that is no longer stored won't come back
+    refetchInterval: (query) => {
+      if (isNotFound(query.state.error)) return false
+      if (!isConnected) return POLL_INTERVAL
+      const detail = query.state.data
+      const quiet =
+        !watchAnomaly ||
+        (detail !== undefined && TERMINAL_STATES.has(detail.task.state) && !detail.anomaly_detail)
+      return quiet ? false : POLL_INTERVAL
+    },
   })
 }
 
