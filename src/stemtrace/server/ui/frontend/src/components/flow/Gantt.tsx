@@ -13,7 +13,7 @@ import { stateLook } from '@/components/StatusChip'
 import { formatSpan } from '@/utils/format'
 import { activate, shortNamesOf, toneOf, truncate } from './flowFacts'
 import { type FlowLayout, lastNameSegment, type StateCount } from './layoutFlow'
-import { MoreTags } from './MoreTags'
+import { leastTagsWidth, MoreTags } from './MoreTags'
 import { type Bar, MAX_DEPTH, type Timeline, type TimelineRow } from './timeline'
 
 const ROW_H = 24
@@ -306,6 +306,68 @@ interface GanttRowProps {
   onToggleExpanded: (containerId: string) => void
 }
 
+interface RowTextLayout {
+  /** The label as drawn. */
+  text: string
+  /** Whether the "critical" word fits in the label column. */
+  showCritical: boolean
+  /** The span a "+N more" row's tags may use: after the label, inside the label column. */
+  tagsLeft: number
+  tagsRight: number
+}
+
+/**
+ * Where a row's label, its "critical" word and a "+N more" row's tags go in the label column.
+ * A "+N more" row always has room for its most severe tag: the "critical" word gives way first,
+ * then "+N more" shortens to "+N", then the label is cut. The plot starts at `labelW + 8` and
+ * the hidden members' bar may start right there, so the tags stay left of it.
+ */
+function rowTextLayout({
+  label,
+  kind,
+  hidden,
+  counts,
+  critical,
+  labelW,
+  indent,
+}: {
+  label: string
+  kind: TimelineRow['kind']
+  hidden: number
+  counts: readonly StateCount[]
+  critical: boolean
+  labelW: number
+  indent: number
+}): RowTextLayout {
+  const start = 30 + indent
+  const fits = (text: string, showCritical: boolean, tagsNeeded: number): boolean =>
+    labelW - 6 - (showCritical ? 70 : 0) - (start + text.length * CHAR_W + 8) >= tagsNeeded
+  if (kind !== 'more') {
+    const room = Math.floor((labelW - 36 - indent - (critical ? 70 : 0)) / CHAR_W)
+    return {
+      text: truncate(label, Math.max(room, 4)),
+      showCritical: critical,
+      tagsLeft: 0,
+      tagsRight: 0,
+    }
+  }
+  const need = leastTagsWidth(counts)
+  const short = `+${hidden}`
+  let text = label
+  let showCritical = critical
+  if (!fits(text, showCritical, need)) showCritical = false
+  if (!fits(text, showCritical, need)) text = short
+  if (!fits(text, showCritical, need)) {
+    text = truncate(short, Math.max(Math.floor((labelW - 6 - need - 8 - start) / CHAR_W), 1))
+  }
+  return {
+    text,
+    showCritical,
+    tagsLeft: start + text.length * CHAR_W + 8,
+    tagsRight: labelW - 6 - (showCritical ? 70 : 0),
+  }
+}
+
 function GanttRow({
   row,
   y,
@@ -345,12 +407,16 @@ function GanttRow({
     if (row.kind === 'more') onToggleExpanded(row.id)
     else onSelect(row.id, row.centreId)
   }
-  const room = Math.floor((labelW - 36 - indent - (critical ? 70 : 0)) / CHAR_W)
   const mid = y + ROW_H / 2
-  // A "+N more" row's tags follow its label inside the label column: the plot starts at
-  // `labelW + 8` and the hidden members' bar may start right there.
-  const tagsLeft = 30 + indent + label.length * CHAR_W + 8
-  const tagsRight = labelW - 6 - (critical ? 70 : 0)
+  const { text, showCritical, tagsLeft, tagsRight } = rowTextLayout({
+    label,
+    kind: row.kind,
+    hidden: row.kind === 'more' ? row.hidden : 0,
+    counts,
+    critical,
+    labelW,
+    indent,
+  })
   const run = bar?.hasRun ? bar : null
   const runX = run ? x(run.runFrom) : 0
   const runW = run ? Math.max(x(run.end) - runX, MIN_BAR_W) : 0
@@ -388,9 +454,9 @@ function GanttRow({
         x={30 + indent}
         y={y + 16}
       >
-        {truncate(label, Math.max(room, 4))}
+        {text}
       </text>
-      {critical && (
+      {critical && showCritical && (
         <text className="gantt-m gantt-cp" x={labelW - 6} y={y + 16} textAnchor="end">
           critical
         </text>

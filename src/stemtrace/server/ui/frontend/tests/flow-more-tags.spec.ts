@@ -144,3 +144,64 @@ test('tags run most severe first and a cut tag is the least severe', async ({ pa
   }
   await expect(block(page)).toContainText('+12 more')
 })
+
+// A "+N more" row on the critical path has the label column to itself for the word "critical",
+// the label and the tags: the most severe tag is always drawn, the word "critical" gives way
+// first, then "+N more" shortens to "+N". The critical state stays in the accessible name and in
+// the bar's outline.
+for (const width of [400, 700, 1280]) {
+  for (const hidden of [12, 500, 10000]) {
+    test(`a critical "+${hidden} more" row keeps its most severe tag at ${width} px`, async ({
+      page,
+    }) => {
+      const nodes = group(hidden + 3, {}, 'GROUP')
+      const last = `m${hidden + 2}`
+      for (const entry of Object.values(nodes)) {
+        if (entry.task_id === 'g') continue
+        const index = Number(entry.task_id.slice(1))
+        entry.first_seen = new Date(Date.UTC(2026, 0, 1, 0, 0, 0, (index % 15) * 5)).toISOString()
+        // The last member ends after every other task, so the critical path ends in the hidden ones
+        entry.last_updated = new Date(
+          Date.UTC(2026, 0, 1, 0, 0, entry.task_id === last ? 3 : 1, 900),
+        ).toISOString()
+        entry.queue_wait_ms = 0
+        entry.runtime_ms = 1900
+        entry.total_runtime_ms = 1900
+      }
+      await openFlow(page, { root_id: 'g', nodes }, width)
+      const row = ganttRow(page)
+      await expect(row).toHaveCount(1)
+      await expect(row).toHaveAttribute('data-critical', 'true')
+      await expect(row).toHaveAttribute('aria-label', /, on the critical path$/)
+      await expect(row.locator('.gantt-crit')).toHaveCount(1)
+
+      // The most severe tag at least (every hidden member succeeded: one tag, the whole count)
+      const tags = row.getByTestId('more-tag')
+      expect(await tagsOf(row)).toEqual([`SUCCESS:${hidden}`])
+      const [tag] = await boxesOf(tags)
+      const [label] = await boxesOf(row.locator(':scope > text').first())
+      const [rule] = await boxesOf(row.locator('.gantt-rl'))
+      // The label's width is an estimate (6.6 px a character): the gap stays above 1 px, 2.1 px at
+      // "+10000 more"
+      expect(tag.x - (label.x + label.w), 'gap after the label').toBeGreaterThanOrEqual(1)
+      expect(tag.x + tag.w, 'the tag ends before the plot').toBeLessThanOrEqual(rule.x)
+      for (const bar of await boxesOf(
+        page
+          .getByRole('region', { name: 'Timeline' })
+          .locator('.gantt-run, .gantt-wait, .gantt-sched'),
+      )) {
+        expect(overlaps(tag, bar), JSON.stringify({ tag, bar })).toBe(false)
+      }
+
+      // The word "critical" gives way before the label shortens, and never overlaps a tag
+      const word = row.locator('text.gantt-cp', { hasText: 'critical' })
+      const labelText = (await row.locator(':scope > text').first().textContent()) ?? ''
+      expect(labelText).toMatch(new RegExp(`^\\+${hidden}( more)?$`))
+      if (labelText === `+${hidden}`) await expect(word).toHaveCount(0)
+      if ((await word.count()) > 0) {
+        const [critical] = await boxesOf(word)
+        expect(tag.x + tag.w).toBeLessThanOrEqual(critical.x)
+      }
+    })
+  }
+}

@@ -12,6 +12,10 @@ const TAG_GAP = 8
 const tagWidth = ({ count }: StateCount): number =>
   ICON + ICON_GAP + String(count).length * DIGIT_W + TAG_GAP
 
+/** The room the most severe tag needs, the one a "+N more" row always draws. */
+export const leastTagsWidth = (counts: readonly StateCount[]): number =>
+  counts.length === 0 ? 0 : tagWidth(counts[0]) - TAG_GAP
+
 /**
  * The hidden members of a "+N more" row or block, one tag per state: the state's icon and its
  * count, nothing else. Tags are drawn left to right from `x`; one that would pass `x + room`

@@ -356,7 +356,9 @@ itself, because this endpoint doesn't send `flow`.
 - **Timeline.** A row for each task on a shared time axis. A grey lead-in is the queue wait, a
   dotted lead-in is a countdown or ETA, and an outlined bar is on the critical path. Bars of
   running tasks grow every second. A collapsed container is one row for its hidden members, with the same tags after its
-  **+N more** label. A bar
+  **+N more** label. The row always draws its most severe tag. When the label column is too
+  narrow for it, the word **critical** on a critical-path row goes first (the row's accessible
+  name and the bar's outline still say it), then **+N more** shortens to **+N**. A bar
   that runs past the end of the axis is cut with a slash and
   says how long it has run. A row chooses its task and scrolls the diagram to it.
 
