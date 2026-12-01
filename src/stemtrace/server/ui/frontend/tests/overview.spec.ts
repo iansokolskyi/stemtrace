@@ -582,7 +582,7 @@ test.describe('Overview acceptance', () => {
     await panelOf(page).getByRole('link', { name: 'Open flow' }).click()
     clicks += 1
     await expect(page).toHaveURL(new RegExp(`/flows/${rootId}$`))
-    await expect(flowNode(page, failedId)).toHaveAttribute('aria-pressed', 'true')
+    await expect(flowNode(page, failedId)).toHaveAttribute('aria-current', 'true')
     expect(clicks).toBeLessThanOrEqual(3)
 
     // Back: the Overview with the panel open at the same entry

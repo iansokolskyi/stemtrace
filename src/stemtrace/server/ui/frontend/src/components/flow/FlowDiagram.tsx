@@ -337,7 +337,7 @@ function ContainerNode({ box, node, selected, onSelect }: ContainerNodeProps): R
       tabIndex={0}
       role="button"
       aria-label={label}
-      aria-pressed={selected}
+      aria-current={selected ? 'true' : undefined}
       onClick={() => onSelect(box.id)}
       onKeyDown={activate(() => onSelect(box.id))}
     >
@@ -416,7 +416,7 @@ function TaskBlock({
       tabIndex={0}
       role="button"
       aria-label={label}
-      aria-pressed={selected}
+      aria-current={selected ? 'true' : undefined}
       onClick={select}
       onKeyDown={activate(select)}
     >

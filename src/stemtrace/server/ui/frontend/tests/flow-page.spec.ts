@@ -124,7 +124,7 @@ test.describe('selection', () => {
   test('chooses the first failure on open and leaves the view at the root', async ({ page }) => {
     await openFlow(page, longChain(10, [9]))
 
-    await expect(flowNode(page, 'c9')).toHaveAttribute('aria-pressed', 'true')
+    await expect(flowNode(page, 'c9')).toHaveAttribute('aria-current', 'true')
     await expect(inspector(page)).toContainText('step_9')
     await expect(inspector(page)).toContainText('Failure')
     expect(await scrollLeft(page)).toBe(0)
@@ -135,7 +135,7 @@ test.describe('selection', () => {
   test('chooses the root when nothing failed', async ({ page }) => {
     await openFlow(page, longChain(3))
 
-    await expect(flowNode(page, 'c0')).toHaveAttribute('aria-pressed', 'true')
+    await expect(flowNode(page, 'c0')).toHaveAttribute('aria-current', 'true')
   })
 
   test('chooses a node with a click and shows it in the inspector', async ({ page }) => {
@@ -143,8 +143,8 @@ test.describe('selection', () => {
 
     await flowNode(page, 'c1').click()
 
-    await expect(flowNode(page, 'c1')).toHaveAttribute('aria-pressed', 'true')
-    await expect(flowNode(page, 'c2')).toHaveAttribute('aria-pressed', 'false')
+    await expect(flowNode(page, 'c1')).toHaveAttribute('aria-current', 'true')
+    await expect(flowNode(page, 'c2')).not.toHaveAttribute('aria-current', 'true')
     await expect(inspector(page)).toContainText('step_1')
   })
 
@@ -169,11 +169,11 @@ test.describe('selection', () => {
 
     await page.locator('[data-task-id="m1"]').focus()
     await page.keyboard.press('Enter')
-    await expect(flowNode(page, 'm1')).toHaveAttribute('aria-pressed', 'true')
+    await expect(flowNode(page, 'm1')).toHaveAttribute('aria-current', 'true')
     await page.locator('[data-task-id="cb"]').focus()
     await page.keyboard.press(' ')
-    await expect(flowNode(page, 'cb')).toHaveAttribute('aria-pressed', 'true')
-    await expect(flowNode(page, 'm1')).toHaveAttribute('aria-pressed', 'false')
+    await expect(flowNode(page, 'cb')).toHaveAttribute('aria-current', 'true')
+    await expect(flowNode(page, 'm1')).not.toHaveAttribute('aria-current', 'true')
     await expect(inspector(page)).toContainText('total')
   })
 
@@ -217,7 +217,7 @@ test.describe('Jump to failure', () => {
     await expect(jump).toBeEnabled()
     await jump.click()
 
-    await expect(flowNode(page, 'c7')).toHaveAttribute('aria-pressed', 'true')
+    await expect(flowNode(page, 'c7')).toHaveAttribute('aria-current', 'true')
     await expect(inspector(page)).toContainText('step_7')
     await expect.poll(() => scrollLeft(page)).toBeGreaterThan(0)
     await expect(flowNode(page, 'c7')).toBeInViewport({ ratio: 0.99 })
@@ -233,7 +233,7 @@ test.describe('Jump to failure', () => {
     await openFlow(page, graph)
 
     await expect(page.getByRole('button', { name: 'Jump to failure' })).toBeEnabled()
-    await expect(flowNode(page, 'c2')).toHaveAttribute('aria-pressed', 'true')
+    await expect(flowNode(page, 'c2')).toHaveAttribute('aria-current', 'true')
   })
 })
 
@@ -534,7 +534,7 @@ test.describe('callback not run', () => {
 
     await page.getByTestId('flow-not-run').click()
 
-    await expect(flowNode(page, graph.root_id)).toHaveAttribute('aria-pressed', 'true')
+    await expect(flowNode(page, graph.root_id)).toHaveAttribute('aria-current', 'true')
     await expect(inspector(page)).toContainText('Header failed')
   })
 
