@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, NamedTuple, TypeVar
 
 from pydantic import BaseModel
 
+from stemtrace.core import attribution
 from stemtrace.core.anomalies import RegistryFacts
 from stemtrace.core.events import TaskState, WorkerEventType
 from stemtrace.core.graph import (
@@ -1318,6 +1319,9 @@ class GraphStore:
         # event changes its own node's state and events; names can also
         # change on other nodes, which the graph reports (take_changed).
         self._runs: dict[str, RunRecord] = {}
+        # Terminal tasks whose record has no runtimes yet: filling them scans
+        # every event of the node, so a reader does it, not each event.
+        self._stale_times: set[str] = set()
         # Counts stored events and evictions: the flow-time cache's key.
         self._changes = 0
         self._flow_cache: _FlowTimes | None = None
@@ -1353,17 +1357,63 @@ class GraphStore:
         record = RunRecord.from_node(node) if node is not None else None
         if record is None:
             self._runs.pop(task_id, None)
+            self._stale_times.discard(task_id)
         else:
             self._runs[task_id] = record
+            if record.state in attribution.TERMINAL_STATES:
+                self._stale_times.add(task_id)
+            else:
+                self._stale_times.discard(task_id)
+
+    def _filled_runs(self) -> tuple[list[RunRecord], int]:
+        """Every record with its runtimes and the graph's birth mark at the copy.
+
+        Scans only the nodes that changed since the last fill.
+
+        Copies the rows and the stale nodes' event lists under the lock, scans
+        outside it, then stores a result only if the node's record is still the
+        one copied: a node changed meanwhile stays stale, and this caller still
+        gets values for the events it copied.
+        """
+        with self._lock:
+            rows = dict(self._runs)
+            mark = self._graph.birth_mark
+            # A stale mark always has a record and a node (``_index_run`` and
+            # eviction keep them in step), so these lookups cannot miss.
+            nodes = self._graph.nodes
+            pending = [
+                (rows[i], list(nodes[i].events), nodes[i].reported_parent_id)
+                for i in self._stale_times
+            ]
+        if not pending:
+            return list(rows.values()), mark
+        filled = [
+            (
+                record,
+                record.with_scans(events, parent_id),
+            )
+            for record, events, parent_id in pending
+        ]
+        with self._lock:
+            for old, new in filled:
+                rows[old.task_id] = new
+                if self._runs.get(old.task_id) is old:
+                    self._runs[old.task_id] = new
+                    self._stale_times.discard(old.task_id)
+        return list(rows.values()), mark
+
+    def _unfilled_runs(self) -> list[RunRecord]:
+        """Every record as stored, for readers of name and ``last_updated`` only."""
+        with self._lock:
+            return list(self._runs.values())
 
     def run_records(self) -> list[RunRecord]:
         """Every task run's record, for aggregates computed outside the lock.
 
-        Holds the lock only to copy the references (at most ``max_nodes``);
-        records are immutable, so callers can read them freely.
+        Holds the lock only to copy references and the event lists of terminal
+        tasks that changed since the last read; records are immutable.
         """
-        with self._lock:
-            return list(self._runs.values())
+        return self._filled_runs()[0]
 
     def get_node(self, task_id: str) -> TaskNode | None:
         """Get a snapshot of a node by ID, or None if not found."""
@@ -1445,11 +1495,16 @@ class GraphStore:
             )
 
         # Phase 1, outside the lock: filter and order immutable run records
-        # copied in one O(n) reference copy, so ingestion never waits on the
-        # filter. Phase 2, under the lock: snapshot only the page's live nodes.
-        with self._lock:
-            rows = list(self._runs.values())
-            mark = self._graph.birth_mark
+        # copied in one O(n) reference copy (a sorted list also copies the event
+        # lists of nodes changed since the last fill), so ingestion never waits
+        # on the filter. Phase 2, under the lock: snapshot only the page's live
+        # nodes. Only the slowest-first lists read the runtimes (``sort_key``).
+        if sort_key is None:
+            with self._lock:
+                rows = list(self._runs.values())
+                mark = self._graph.birth_mark
+        else:
+            rows, mark = self._filled_runs()
         matched = [r for r in rows if matches(r)]
         if sort_key is None:
             matched.sort(key=operator.attrgetter("last_updated"), reverse=True)
@@ -1887,7 +1942,7 @@ class GraphStore:
         Excludes synthetic nodes (GROUP, CHORD) which have placeholder
         names like 'group' or 'chord'.
         """
-        return {r.name for r in self.run_records()}
+        return {r.name for r in self._unfilled_runs()}
 
     def get_task_run_summaries(self) -> dict[str, TaskRunSummary]:
         """Count runs and find the latest activity of every task name, in one pass.
@@ -1897,7 +1952,7 @@ class GraphStore:
         """
         counts: dict[str, int] = {}
         last_runs: dict[str, datetime | None] = {}
-        for r in self.run_records():
+        for r in self._unfilled_runs():
             counts[r.name] = counts.get(r.name, 0) + 1
             best = last_runs.get(r.name)
             if best is None or r.last_updated > best:
@@ -1933,4 +1988,5 @@ class GraphStore:
             for node in unit:
                 self._graph.remove_node(node.task_id)
                 self._runs.pop(node.task_id, None)
+                self._stale_times.discard(node.task_id)
             self._changes += 1
