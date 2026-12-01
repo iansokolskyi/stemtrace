@@ -31,8 +31,8 @@ Planned for 0.5.x: bounded eviction holds.
 
 When every event of one task arrives in reverse order, newest first, each event makes the store
 recheck the task's identity across all of its events, so intake slows with the square of the
-number of events. Intake of one task with 1,000 such events took about 0.2 s, and with 4,000
-events about 4.4 s, measured on a 2-vCPU host. Event intake and requests that read the store wait
+number of events. Intake of one task with 1,000 such events took about 0.4 s, and with 4,000
+events about 6 to 7 s, measured on a 2-vCPU host. Event intake and requests that read the store wait
 during that time. Events in their usual order, or in a shuffled order, are not affected.
 
 Planned for 0.5.x.
