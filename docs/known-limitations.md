@@ -27,16 +27,15 @@ about 10% new tasks arrive.
 Workaround: keep `max_nodes` at the default of 10,000, or raise it only as far as you need.
 Planned for 0.5.x: bounded eviction holds.
 
-## A task with a long retry history slows intake when its final event arrives first
+## A task whose events arrive newest first slows intake
 
-New in 0.5: the task list keeps each task's last-run runtime and queue wait, and reading them
-rescans all of the task's events. When the final event of a task (such as `SUCCESS`) arrives
-before the events of its earlier attempts, each following event repeats that scan, so intake
-slows as the number of events grows: 1,001 events arriving after the final one took about 1.2 s
-to take in on a 2-vCPU host, against about 0.05 s in 0.4.5. Events in their usual order are not
-affected.
+When every event of one task arrives in reverse order, newest first, each event makes the store
+recheck the task's identity across all of its events, so intake slows with the square of the
+number of events. Intake of one task with 1,000 such events took about 0.2 s, and with 4,000
+events about 4.4 s, measured on a 2-vCPU host. Event intake and requests that read the store wait
+during that time. Events in their usual order, or in a shuffled order, are not affected.
 
-Planned for 0.5.x: an incremental runtime scan.
+Planned for 0.5.x.
 
 ## Lost inspect replies on idle solo workers
 
