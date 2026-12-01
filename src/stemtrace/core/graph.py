@@ -2670,8 +2670,9 @@ def chord_not_run_reasons(
     is drawn. ``nodes`` must hold the chord's whole graph.
     """
     # Only a CHORD with no callback gets a reason, so only the members of its
-    # group are read: a plain group's events cost nothing (work is bounded by
-    # the number of nodes, not events).
+    # group are read: a plain group's events cost nothing. A failed member
+    # with no chord marker (older workers, ``celery.chord_unlock``) still has
+    # all its events read.
     chords = {
         node_id: node.group_id
         for node_id, node in nodes.items()
