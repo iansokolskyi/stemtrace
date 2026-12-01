@@ -1,40 +1,59 @@
 /**
  * TanStack Query hooks for API data fetching.
  *
- * Polling is only enabled when WebSocket is disconnected.
- * When WS is connected, real-time updates come via WS invalidation.
+ * Most hooks poll only while the WebSocket is disconnected; with it connected, WS events
+ * invalidate them. A hook that polls with the socket up (the registry page) says so itself.
  */
 
-import { type InfiniteData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import { isNotFound } from '@/api/client'
 import { useWebSocketContext } from '@/hooks/WebSocketContext'
 import {
+  type ExecutionListResponse,
+  type FetchExecutionsParams,
   type FetchGraphsParams,
   type FetchTasksParams,
+  fetchExecutions,
   fetchGraph,
   fetchGraphs,
+  fetchGroups,
+  fetchGroupTimeseries,
   fetchHealth,
   fetchTask,
   fetchTaskRegistry,
+  fetchTaskStats,
   fetchTasks,
   fetchWorkers,
   type GraphListResponse,
   type GraphResponse,
   type HealthResponse,
+  HttpError,
   type TaskDetailResponse,
+  type TaskGroupListResponse,
   type TaskListResponse,
   type TaskRegistryResponse,
-  type TaskStatus,
+  type TaskStatsResponse,
   type WorkerListResponse,
 } from './client'
+import { groupFailureRates } from './groupStats'
 
 // Polling interval when WebSocket is disconnected
 const POLL_INTERVAL = 5000
 const PAGE_SIZE = 50
 
-export function useTasks(params?: Omit<FetchTasksParams, 'limit' | 'offset'>) {
+export function useTasks(
+  params?: Omit<FetchTasksParams, 'limit' | 'offset'>,
+  options: { enabled?: boolean } = {},
+) {
   const { isConnected } = useWebSocketContext()
 
   return useQuery<TaskListResponse>({
+    enabled: options.enabled,
     queryKey: ['tasks', params],
     queryFn: () => fetchTasks({ ...params, limit: PAGE_SIZE }),
     // Only poll when WS is disconnected
@@ -42,29 +61,43 @@ export function useTasks(params?: Omit<FetchTasksParams, 'limit' | 'offset'>) {
   })
 }
 
-export function useTasksInfinite(params?: Omit<FetchTasksParams, 'limit' | 'offset'>) {
+/** Runs the Worker page lists. */
+export const RECENT_RUNS = 25
+
+/** The latest runs of one worker (no time window), for its page. Keyed under `executions`, so events refresh it. */
+export function useRecentExecutions(hostname: string) {
+  const { isConnected } = useWebSocketContext()
+
+  return useQuery<ExecutionListResponse>({
+    queryKey: ['executions', 'recent', hostname],
+    queryFn: () => fetchExecutions({ hostname }, RECENT_RUNS, 0),
+    refetchInterval: isConnected ? false : POLL_INTERVAL,
+  })
+}
+
+/** Rows per Executions page (the API allows 500). */
+export const EXECUTIONS_PAGE_SIZE = 200
+
+/** The Executions list, a page of 200 at a time. A refetch (an event, or the poll while the socket is down) reloads every page loaded so far. */
+export function useExecutions(params: FetchExecutionsParams, options: { enabled?: boolean } = {}) {
   const { isConnected } = useWebSocketContext()
 
   return useInfiniteQuery<
-    TaskListResponse,
+    ExecutionListResponse,
     Error,
-    InfiniteData<TaskListResponse>,
+    InfiniteData<ExecutionListResponse>,
     unknown[],
     number
   >({
-    queryKey: ['tasks-infinite', params],
-    queryFn: ({ pageParam }) =>
-      fetchTasks({
-        ...params,
-        limit: PAGE_SIZE,
-        offset: pageParam,
-      }),
+    enabled: options.enabled,
+    queryKey: ['executions', params],
+    queryFn: ({ pageParam }) => fetchExecutions(params, EXECUTIONS_PAGE_SIZE, pageParam),
     initialPageParam: 0,
     getNextPageParam: (lastPage) => {
       const nextOffset = lastPage.offset + lastPage.limit
       return nextOffset < lastPage.total ? nextOffset : undefined
     },
-    // Only poll first page when WS is disconnected
+    // Only poll when WebSocket is disconnected
     refetchInterval: isConnected ? false : POLL_INTERVAL,
   })
 }
@@ -76,12 +109,16 @@ export function useTask(taskId: string) {
     queryKey: ['tasks', taskId],
     queryFn: () => fetchTask(taskId),
     enabled: !!taskId,
-    // Only poll when WS is disconnected
-    refetchInterval: isConnected ? false : POLL_INTERVAL,
+    // Only poll when WS is disconnected; a task that is no longer stored won't come back
+    refetchInterval: (query) =>
+      isConnected || isNotFound(query.state.error) ? false : POLL_INTERVAL,
   })
 }
 
-export function useGraphs(params?: Omit<FetchGraphsParams, 'limit' | 'offset'>) {
+export function useGraphs(
+  params?: Omit<FetchGraphsParams, 'limit' | 'offset'>,
+  options?: { retry?: boolean },
+) {
   const { isConnected } = useWebSocketContext()
 
   return useQuery<GraphListResponse>({
@@ -89,6 +126,7 @@ export function useGraphs(params?: Omit<FetchGraphsParams, 'limit' | 'offset'>) 
     queryFn: () => fetchGraphs({ ...params, limit: PAGE_SIZE }),
     // Only poll when WS is disconnected
     refetchInterval: isConnected ? false : POLL_INTERVAL,
+    ...options,
   })
 }
 
@@ -126,8 +164,9 @@ export function useGraph(rootId: string) {
     queryKey: ['graphs', rootId],
     queryFn: () => fetchGraph(rootId),
     enabled: !!rootId,
-    // Only poll when WS is disconnected
-    refetchInterval: isConnected ? false : POLL_INTERVAL,
+    // Only poll when WS is disconnected; a flow that is no longer stored won't come back
+    refetchInterval: (query) =>
+      isConnected || isNotFound(query.state.error) ? false : POLL_INTERVAL,
   })
 }
 
@@ -142,24 +181,118 @@ export function useHealth() {
   })
 }
 
-export function useTaskRegistry(query?: string, status?: TaskStatus) {
-  const { isConnected } = useWebSocketContext()
+/** What the Registry page shows: the registry and the stats read together, so a row never mixes two moments. */
+export interface RegistryPageData {
+  registry: TaskRegistryResponse
+  /** Null when the stats request failed in this snapshot: the stats cells stay empty. */
+  stats: TaskStatsResponse | null
+}
 
-  return useQuery<TaskRegistryResponse>({
-    queryKey: ['taskRegistry', query, status],
-    queryFn: () => fetchTaskRegistry(query, status),
-    // Registry refreshes less frequently
-    refetchInterval: isConnected ? false : 30000,
+const REGISTRY_POLL_MS = 30_000
+
+/**
+ * The registry and its `within` stats in one query, one interval, so every row comes from one
+ * snapshot. The first load asks Celery (inspect); polls read the stored state (`refresh=false`),
+ * because inspect blocks while the broker is slow. The poll runs with the socket up too: events
+ * do not invalidate this query. A failed stats request does not fail the page.
+ */
+export function useRegistryPage(within: string) {
+  const queryClient = useQueryClient()
+  const queryKey = ['registryPage', within]
+
+  return useQuery<RegistryPageData>({
+    queryKey,
+    queryFn: async () => {
+      const refresh = queryClient.getQueryData(queryKey) === undefined
+      const [registry, stats] = await Promise.all([
+        fetchTaskRegistry({ refresh }),
+        fetchTaskStats(within).catch(() => null),
+      ])
+      return { registry, stats }
+    },
+    refetchInterval: REGISTRY_POLL_MS,
   })
 }
 
-export function useWorkers(hostname?: string) {
-  const { isConnected } = useWebSocketContext()
-
+/** Every worker, refreshed from Celery; the Workers list and each Worker page share it. */
+export function useWorkers() {
   return useQuery<WorkerListResponse>({
-    queryKey: ['workers', hostname],
-    queryFn: () => fetchWorkers(hostname),
-    // Workers refresh less frequently
-    refetchInterval: isConnected ? false : 30000,
+    queryKey: ['workers'],
+    // Every read asks the workers (the server paces and bounds the inspect). A read that only
+    // took what the server knows would miss a killed worker, and the socket carries no worker
+    // events, so the poll is the only refresh.
+    queryFn: () => fetchWorkers(),
+    refetchInterval: 30000,
   })
+}
+
+const GROUPS_POLL_MS = 30_000
+
+/**
+ * The task groups, for the sidebar and the filter suggestions. An error (an older server
+ * without `/api/groups` answers 404) is not retried: callers treat "no data" as "no groups".
+ */
+export function useGroups() {
+  return useQuery<TaskGroupListResponse>({
+    queryKey: ['groups'],
+    queryFn: fetchGroups,
+    // A 404 means this server has no such endpoint and will not grow one: stop asking. Any other
+    // failure may pass, so the next refresh is still due.
+    refetchInterval: (query) => {
+      const error = query.state.error
+      return error instanceof HttpError && error.status === 404 ? false : GROUPS_POLL_MS
+    },
+    retry: false,
+  })
+}
+
+/**
+ * Each task group's failure rate over `within`: failures / outcomes, by the run's current state
+ * (a run still going has no outcome). Undefined `within` is the whole retention. No data while
+ * loading, and none when the request fails (an older server answers 404): callers then show no
+ * rate.
+ */
+export function useGroupFailureRates(within: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['stats', 'group-failure-rates', within],
+    queryFn: () => fetchGroupTimeseries(within),
+    select: groupFailureRates,
+    enabled,
+    // A 404 means this server has no such endpoint: stop asking. Other failures may pass.
+    refetchInterval: (query) => {
+      const error = query.state.error
+      return error instanceof HttpError && error.status === 404 ? false : GROUPS_POLL_MS
+    },
+    retry: false,
+  })
+}
+
+/**
+ * What the server already knows of the registry, read without asking the workers
+ * (`refresh=false`: the inspect call blocks while the broker is slow). The sidebar badges and
+ * `useRegisteredTask` share it, so it is one request.
+ */
+export const registrySnapshot = {
+  queryKey: ['badges', 'registry'],
+  queryFn: () => fetchTaskRegistry({ refresh: false }),
+}
+
+/** The registry entry for exactly `name`; idle while `name` is undefined, none when the request fails. */
+export function useRegisteredTask(name: string | undefined) {
+  return useQuery({
+    ...registrySnapshot,
+    select: (response) => response.tasks.find((task) => task.name === name),
+    enabled: name !== undefined,
+    retry: false,
+  })
+}
+
+/**
+ * What the server already knows of the workers, read without asking Celery (`refresh=false`:
+ * the inspect call blocks while the broker is slow). The sidebar badge and the command palette
+ * share it, so it is one request.
+ */
+export const workersSnapshot = {
+  queryKey: ['badges', 'workers'],
+  queryFn: () => fetchWorkers({ refresh: false }),
 }

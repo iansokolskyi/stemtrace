@@ -158,8 +158,59 @@ class TaskDetailResponse(BaseModel):
 
     task: TaskNodeResponse
     children: list[TaskNodeResponse] = Field(default_factory=list)
+    flow_root_id: str | None = Field(
+        default=None,
+        description=(
+            "Root of the graph that holds the task: the ID GET /api/graphs/{id} "
+            "takes. It follows where the graph places the task, not Celery's "
+            "root_id. Null when the walk up from the task reaches no root."
+        ),
+    )
+
     # The task's anomaly with its evidence; None when it has none.
     anomaly_detail: AnomalyResponse | None = None
+
+
+class FlowSummaryResponse(BaseModel):
+    """Totals over a flow's whole graph, for the flows list."""
+
+    task_count: int = Field(
+        description="Tasks in the flow (synthetic group and chord nodes excluded)."
+    )
+    state_counts: dict[str, int] = Field(
+        description="Tasks per state, by state value; states with no task are left out."
+    )
+    not_run_count: int = Field(
+        description=(
+            "Chords whose callback can't run because a header failed, was rejected, "
+            "revoked or ignored (see not_run_reason); 0 until one does."
+        )
+    )
+    state: TaskState = Field(
+        description=(
+            "Worst task state, in the order FAILURE (also REJECTED), REVOKED, "
+            "RETRY, STARTED (also PENDING and RECEIVED), IGNORED, SUCCESS. "
+            "The root's own state when the flow has no tasks."
+        )
+    )
+    member_count: int | None = Field(
+        default=None,
+        description=(
+            "For a GROUP or CHORD root, the members seen so far: the rows the flow "
+            "page draws in the root, without a chord's callback and without nested "
+            "containers; a row is a task child and the single task children that "
+            "follow it. 0 until a member appears. null for a TASK root."
+        ),
+    )
+    member_name: str | None = Field(
+        default=None,
+        description=(
+            "The last segment of the task name that ends every member (of the name "
+            "resolved from task arguments when node_alias_from_arguments is set), or "
+            "null when the names differ, the segment is empty, there are no members, "
+            "or the root is a TASK."
+        ),
+    )
 
 
 class GraphNodeResponse(BaseModel):
@@ -198,6 +249,8 @@ class GraphNodeResponse(BaseModel):
     # CHORD nodes in a full graph (GET /graphs/{root_id}) only: why the
     # callback hasn't run (see chord_not_run_reasons).
     not_run_reason: ChordNotRunReason | None = None
+    # Root nodes in GET /graphs only: totals over the root's whole graph.
+    flow: FlowSummaryResponse | None = None
     # What is wrong with the task, if anything. Never set on GROUP/CHORD nodes.
     anomaly: AnomalyKind | None = None
 

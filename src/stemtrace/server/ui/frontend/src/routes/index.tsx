@@ -1,126 +1,147 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
-import { Filters } from '@/components/Filters'
-import { TaskList } from '@/components/TaskList'
-import { TaskTimeline } from '@/components/TaskTimeline'
-import { dateSearchParam } from '@/utils/format'
-
-interface SearchParams {
-  state?: string
-  name?: string
-  name_exact?: string
-  from_date?: string
-  to_date?: string
-  view?: 'list' | 'timeline'
-}
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { useEffect, useMemo } from 'react'
+import {
+  CHART_BUCKET,
+  overviewWithin,
+  statsWithin,
+  useFailures,
+  useGroupSeries,
+  useOverview,
+  useRunsSeries,
+  useWindowTaskStats,
+  useWorkersStrip,
+} from '@/api/overviewQueries'
+import { useOverviewAnomalies } from '@/components/overview/anomalyData'
+import { formatBrush, parseBrush } from '@/components/overview/brushSpan'
+import { HealthTable } from '@/components/overview/HealthTable'
+import { KpiTiles } from '@/components/overview/KpiTiles'
+import { LoadError, showsError } from '@/components/overview/LoadError'
+import { bucketsOf } from '@/components/overview/model'
+import { type Brush, RunsChart } from '@/components/overview/RunsChart'
+import { WhatsWrong } from '@/components/overview/WhatsWrong'
+import { WorkerStrip } from '@/components/overview/WorkerStrip'
+import { PageHeader } from '@/components/PageHeader'
+import { PageStale } from '@/components/PageStale'
+import { PanelProvider } from '@/components/triage/PanelContext'
+import type { PanelData } from '@/components/triage/PanelParts'
+import { TriagePanel } from '@/components/triage/TriagePanel'
+import { hostsOf } from '@/components/workers/workers'
+import { carryRange } from '@/hooks/useCarriedRange'
+import { useViewState } from '@/hooks/useViewState'
+import { DEFAULT_RANGE, legacyExecutionsSearch, overviewSearch } from './-search'
 
 export const Route = createFileRoute('/')({
-  component: TasksPage,
-  validateSearch: (search: Record<string, unknown>): SearchParams => ({
-    state: typeof search.state === 'string' ? search.state : undefined,
-    name: typeof search.name === 'string' ? search.name : undefined,
-    name_exact: typeof search.name_exact === 'string' ? search.name_exact : undefined,
-    from_date: dateSearchParam(search.from_date),
-    to_date: dateSearchParam(search.to_date),
-    view: search.view === 'list' || search.view === 'timeline' ? search.view : undefined,
-  }),
+  validateSearch: overviewSearch,
+  // An old task-list link (`/?state=FAILURE`) keeps its filters on Executions; the range and the
+  // triage panel alone are the Overview's.
+  beforeLoad: ({ location }) => {
+    const legacy = legacyExecutionsSearch(location.search as Record<string, unknown>)
+    if (legacy) throw redirect({ to: '/executions', search: legacy, replace: true })
+  },
+  component: OverviewPage,
+  staticData: { crumb: 'Overview', timeRange: true },
 })
 
-type ViewMode = 'list' | 'timeline'
+function OverviewPage() {
+  const { range, brush: brushValue } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const effective = range ?? DEFAULT_RANGE
+  const isAll = effective === 'all'
+  const within = statsWithin(effective)
 
-function TasksPage() {
-  const navigate = useNavigate()
-  const { state, name, name_exact, from_date, to_date, view } = Route.useSearch()
+  // Executions links carry the range the Overview last showed, as from Executions itself
+  useEffect(() => carryRange(range), [range])
 
-  const [viewMode, setViewMode] = useState<ViewMode>(view ?? 'list')
-  const filters = {
-    state,
-    name: name ?? '',
-    name_exact,
-    from_date,
-    to_date,
+  const overview = useOverview(overviewWithin(effective))
+  const series = useRunsSeries(within, isAll ? undefined : CHART_BUCKET)
+  const failures = useFailures(within)
+  const stats = useWindowTaskStats(within)
+  const groupSeries = useGroupSeries(within, !isAll)
+  const workers = useWorkersStrip()
+  const {
+    data: anomalies,
+    failed: anomaliesFailed,
+    stale: anomaliesStale,
+    views: anomalyViews,
+  } = useOverviewAnomalies()
+
+  // One rule decides each part (useViewState); the stale line covers every query rendered here
+  const views = {
+    overview: useViewState(overview, `overview/overview/${effective}`),
+    series: useViewState(series, `overview/series/${effective}`),
+    failures: useViewState(failures, `overview/failures/${effective}`),
+    stats: useViewState(stats, `overview/stats/${effective}`),
+    workers: useViewState(workers, `overview/workers/${effective}`),
+    // Only while it is asked for (not on All): a disabled query has nothing to fail
+    groupSeries: useViewState(groupSeries, `overview/group-series/${effective}`),
   }
+  const seriesStatus = series.data ? 'ready' : views.series.phase === 'error' ? 'failed' : 'loading'
+  const buckets = useMemo(() => (series.data ? bucketsOf(series.data) : []), [series.data])
+  const hosts = useMemo(
+    () => (workers.data ? hostsOf(workers.data.workers) : undefined),
+    [workers.data],
+  )
+  // The brush is in the URL as absolute instants. A change replaces the history entry: a drag
+  // refines the view, so Back leaves the page's state instead of stepping through brushes.
+  const brush = useMemo(() => parseBrush(brushValue), [brushValue])
+  const setBrush = (next: Brush | null) =>
+    navigate({ search: (prev) => ({ ...prev, brush: formatBrush(next) }), replace: true })
 
-  const setFilters = (newFilters: {
-    state?: string
-    name: string
-    name_exact?: string
-    from_date?: string
-    to_date?: string
-  }) => {
-    navigate({
-      to: '/',
-      search: {
-        state: newFilters.state,
-        name: newFilters.name || undefined,
-        name_exact: newFilters.name_exact,
-        from_date: newFilters.from_date,
-        to_date: newFilters.to_date,
-        view: viewMode,
-      },
-      replace: true,
-    })
-  }
-
-  const handleViewModeChange = (mode: ViewMode) => {
-    setViewMode(mode)
-    navigate({
-      to: '/',
-      search: {
-        state,
-        name: name || undefined,
-        name_exact,
-        from_date,
-        to_date,
-        view: mode,
-      },
-      replace: true,
-    })
+  const data: PanelData = {
+    buckets,
+    seriesStatus,
+    failures: failures.data,
+    stats: stats.data,
+    hosts,
+    workersView: views.workers,
+    anomalies,
+    range: effective,
+    within,
   }
 
   return (
-    <div className="space-y-6">
-      {/* Page header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-100">Tasks</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Monitor your Celery task execution in real-time
-          </p>
-        </div>
-
-        {/* View toggle */}
-        <div className="flex items-center gap-2 bg-slate-800 rounded-lg p-1">
-          <button
-            type="button"
-            onClick={() => handleViewModeChange('list')}
-            className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-              viewMode === 'list'
-                ? 'bg-slate-700 text-slate-100'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            List
-          </button>
-          <button
-            type="button"
-            onClick={() => handleViewModeChange('timeline')}
-            className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-              viewMode === 'timeline'
-                ? 'bg-slate-700 text-slate-100'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Timeline
-          </button>
-        </div>
+    <PanelProvider>
+      {/* The cards lay out by the width of this column, which the open triage panel narrows */}
+      <div className="@container">
+        <PageHeader title="Overview" />
+        <PageStale views={[...Object.values(views), ...anomalyViews]} />
+        {views.overview.phase === 'error' && showsError(views.overview.error) && (
+          <div data-testid="overview-error" className="mb-4 rounded-lg bg-surface">
+            <LoadError what="the overview" view={views.overview} />
+          </div>
+        )}
+        <KpiTiles
+          overview={overview.data}
+          buckets={buckets}
+          hosts={hosts}
+          within={within}
+          anomalies={anomalies}
+          anomaliesFailed={anomaliesFailed}
+        />
+        <RunsChart
+          state={views.series}
+          buckets={buckets}
+          bucketSeconds={series.data?.bucket_seconds}
+          brush={brush}
+          onBrush={setBrush}
+        />
+        <WhatsWrong
+          groups={failures.data?.groups}
+          view={views.failures}
+          stale={views.failures.stale || anomaliesStale}
+          anomalies={anomalies}
+          anomaliesFailed={anomaliesFailed}
+        />
+        <WorkerStrip hosts={hosts} view={views.workers} />
+        <HealthTable
+          view={views.stats}
+          stats={stats.data}
+          series={groupSeries.data}
+          seriesView={views.groupSeries}
+          within={within}
+        />
       </div>
-
-      {/* Filters */}
-      <Filters filters={filters} onFiltersChange={setFilters} />
-
-      {/* Content */}
-      {viewMode === 'list' ? <TaskList filters={filters} /> : <TaskTimeline filters={filters} />}
-    </div>
+      <TriagePanel data={data} />
+    </PanelProvider>
   )
 }

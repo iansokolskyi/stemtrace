@@ -1,0 +1,1 @@
+- The UI uses six text sizes (11, 12, 13, 15, 22 and 26 px) instead of thirteen. Every page shows its title in the same header. On the Overview, **Failures by exception** is now a muted sub-heading under **What's wrong**, and exception class names are set in the regular font instead of red bold mono.

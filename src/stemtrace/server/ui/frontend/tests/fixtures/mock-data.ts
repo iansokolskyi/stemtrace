@@ -9,7 +9,7 @@ export interface MockTask {
   name: string
   state: string
   parent_id: string | null
-  root_id: string
+  root_id: string | null
   node_type: 'TASK' | 'GROUP' | 'CHORD'
   group_id: string | null
   chord_id: string | null
@@ -18,6 +18,38 @@ export interface MockTask {
   first_seen: string | null
   last_updated: string | null
   duration_ms: number | null
+  /** Fields the API sends since the worker/queue/group work; a test leaves one out (or null) to
+   *  model a deployment without it. */
+  exception_type?: string | null
+  hostname?: string | null
+  queue?: string | null
+  task_group?: string | null
+  tags?: string[]
+  queue_wait_ms?: number | null
+  runtime_ms?: number | null
+  total_runtime_ms?: number | null
+  routing_key?: string | null
+  eta?: string | null
+  /** The `anomaly` the API puts on the task (never on GROUP/CHORD nodes); left out: null */
+  anomaly?: MockAnomalyKind | null
+  /** What the detail's `anomaly_detail` says; left out: the store's anomaly with this task ID */
+  anomaly_detail?: MockAnomaly | null
+  /** What the detail's `flow_root_id` says; left out, the mock walks the parents as the server does */
+  flow_root_id?: string | null
+  /** What the graphs list says about this root's flow; null models a server with no summary */
+  flow?: MockFlowSummary | null
+}
+
+/** The `flow` of a graphs list item (FlowSummaryResponse). */
+export interface MockFlowSummary {
+  task_count: number
+  state_counts: Record<string, number>
+  not_run_count: number
+  state: string
+  /** Rows of a GROUP or CHORD root; null for a TASK root, absent on a server without the field */
+  member_count?: number | null
+  /** The shared last name segment of the rows; null when they differ */
+  member_name?: string | null
 }
 
 export interface MockEvent {
@@ -26,7 +58,7 @@ export interface MockEvent {
   state: string
   timestamp: string
   parent_id: string | null
-  root_id: string
+  root_id: string | null
   group_id: string | null
   args: unknown[] | null
   kwargs: Record<string, unknown> | null
@@ -50,6 +82,17 @@ export interface MockRegisteredTask {
   registered_by: string[]
   last_run: string | null
   status: 'active' | 'never_run' | 'not_registered'
+  /** Sent by every current server; leave it out to model an older one. */
+  task_group?: string
+}
+
+/** An entry of GET /api/groups (source: where the group came from). */
+export interface MockGroup {
+  name: string
+  source: 'code' | 'auto'
+  tags: string[]
+  color: string | null
+  task_names: string[]
 }
 
 export interface MockWorker {
@@ -59,6 +102,10 @@ export interface MockWorker {
   status: 'online' | 'offline'
   registered_at: string
   last_seen: string
+  /** Left out by a test that models a server older than the pool fields. */
+  pool?: string | null
+  concurrency?: number | null
+  active?: number | null
 }
 
 /**
@@ -147,6 +194,8 @@ export function createFailedTask(name: string, exception: string, traceback: str
     first_seen: startTime.toISOString(),
     last_updated: now.toISOString(),
     duration_ms: 500,
+    // The API sends the exception's class: the text before the first colon
+    exception_type: exception.split(':')[0],
     events: [
       createMockEvent(task_id, name, 'PENDING'),
       createMockEvent(task_id, name, 'STARTED'),
@@ -227,7 +276,9 @@ export function createGroup(
     chord_id: null,
     children: [],
     first_seen: startTime.toISOString(),
-    last_updated: now.toISOString(),
+    // The real store leaves a synthetic node's last_updated unset (it has no events of its
+    // own), and the list sorts such nodes last
+    last_updated: null,
     duration_ms: 2000,
     events: [], // Synthetic nodes have no events
   }
@@ -348,7 +399,7 @@ export function createWorkflowWithGroup(memberCount: number): MockTask[] {
     chord_id: null,
     children: [],
     first_seen: startTime.toISOString(),
-    last_updated: now.toISOString(),
+    last_updated: null, // as for any synthetic node: see createGroup
     duration_ms: 2000,
     events: [],
   }
@@ -525,5 +576,84 @@ export function createRegistryEntry(name: string, executionCount = 1): MockRegis
     registered_by: ['worker-1'],
     last_run: new Date().toISOString(),
     status: 'active',
+  }
+}
+
+/** One row of GET /stats/tasks, the fields the Registry reads (the server's TaskStatsResponse). */
+export interface MockTaskStats {
+  name: string
+  runs: number
+  failures: number
+  failure_rate: number | null
+  p50_ms: number | null
+  p95_ms: number | null
+}
+
+/**
+ * A stats row built the way the server does: the rate is failures / runs, and null with no runs;
+ * percentiles are null with no runtime samples. `runtimes` are the sampled runs' runtimes in ms
+ * (nearest rank: the value at ceil(p * n) in the sorted samples).
+ */
+export function createTaskStats(
+  name: string,
+  runs: number,
+  failures: number,
+  runtimes: number[] = [],
+): MockTaskStats {
+  const sorted = [...runtimes].sort((a, b) => a - b)
+  const rank = (p: number): number | null =>
+    sorted.length === 0 ? null : sorted[Math.ceil(p * sorted.length) - 1]
+  return {
+    name,
+    runs,
+    failures,
+    failure_rate: runs === 0 ? null : failures / runs,
+    p50_ms: rank(0.5),
+    p95_ms: rank(0.95),
+  }
+}
+
+export type MockAnomalyKind = 'stuck' | 'interrupted' | 'unregistered' | 'no_workers_online'
+
+/** One item of GET /anomalies (the server's AnomalyResponse). */
+export interface MockAnomaly {
+  kind: MockAnomalyKind
+  task_id: string | null
+  name: string | null
+  since: string
+  hostname: string | null
+  queue: string | null
+  task_count: number
+  elapsed_ms: number | null
+  threshold_ms: number | null
+  p95_ms: number | null
+  runtime_samples: number | null
+  evidence: 'worker_shutdown' | 'worker_terminating' | 'worker_restarted' | 'cancelled_retry' | null
+  similar_name: string | null
+}
+
+/**
+ * An anomaly item with the API's shape: every field present, null where the kind has none (an
+ * unregistered or fleet item has no task ID, a fleet item no name).
+ */
+export function createAnomaly(
+  kind: MockAnomalyKind,
+  overrides: Partial<MockAnomaly> = {},
+): MockAnomaly {
+  return {
+    kind,
+    task_id: null,
+    name: null,
+    since: new Date(Date.now() - 38 * 60_000).toISOString(),
+    hostname: null,
+    queue: null,
+    task_count: 1,
+    elapsed_ms: null,
+    threshold_ms: null,
+    p95_ms: null,
+    runtime_samples: null,
+    evidence: null,
+    similar_name: null,
+    ...overrides,
   }
 }

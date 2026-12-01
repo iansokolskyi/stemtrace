@@ -9,6 +9,7 @@
     "eta": null,
     "exception_type": null,
     "first_seen": "2026-10-18T11:59:45Z",
+    "flow": null,
     "group_id": null,
     "hostname": "w1@host",
     "last_updated": "2026-10-18T11:59:50Z",
@@ -35,6 +36,7 @@
     "eta": null,
     "exception_type": "Err",
     "first_seen": "2026-10-18T11:59:46Z",
+    "flow": null,
     "group_id": null,
     "hostname": "w1@host",
     "last_updated": "2026-10-18T11:59:51Z",
@@ -64,6 +66,7 @@
     "eta": null,
     "exception_type": null,
     "first_seen": "2026-10-18T11:59:30Z",
+    "flow": null,
     "group_id": null,
     "hostname": "w1@host",
     "last_updated": "2026-10-18T11:59:40Z",
@@ -239,6 +242,7 @@
     "total_runtime_ms": 5000
    }
   ],
+  "flow_root_id": "root",
   "task": {
    "anomaly": null,
    "children": [

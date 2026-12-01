@@ -234,6 +234,7 @@ async def golden_digests() -> dict[str, str]:
 async def test_detail_bodies_are_byte_identical_to_the_ones_recorded_on_main() -> None:
     """Moving the build into the thread changes no byte of any detail body.
 
-    The digests were recorded on ``origin/main`` (commit 311db5a), before the change.
+    The digests were recorded on ``origin/redesign`` (commit 2817025), before the change;
+    they differ from main's only in ``flow_root_id`` and the graph nodes' ``flow``.
     """
     assert await golden_digests() == json.loads(GOLDEN.read_text())

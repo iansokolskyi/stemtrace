@@ -31,7 +31,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
 from stemtrace.core.anomalies import DEFAULT_SETTINGS, AnomalySettings
-from stemtrace.core.graph import ChordNotRunReason, NodeType, chord_not_run_reasons
+from stemtrace.core.graph import (
+    ChordNotRunReason,
+    NodeType,
+    chord_not_run_reasons,
+    shared_last_segment,
+)
 from stemtrace.core.groups import GroupConfig, ResolvedGroup, TaskAttributes
 from stemtrace.server.api import params
 from stemtrace.server.api.anomaly_routes import (
@@ -43,6 +48,7 @@ from stemtrace.server.api.anomaly_routes import (
 from stemtrace.server.api.schemas import (
     AnomalyKind,
     ErrorResponse,
+    FlowSummaryResponse,
     GraphListResponse,
     GraphNodeResponse,
     GraphResponse,
@@ -84,6 +90,8 @@ if TYPE_CHECKING:
     from stemtrace.server.consumer import AsyncEventConsumer
     from stemtrace.server.store import (
         GraphStore,
+        NodeNaming,
+        RootFlows,
         WorkerRegistry,
         WorkerSnapshot,
         WorkerTimeline,
@@ -192,6 +200,7 @@ def _detail_response(
     children: list[TaskNode],
     group_of: Callable[[str], ResolvedGroup],
     anomalies: Mapping[str, Anomaly],
+    flow_root_id: str | None,
 ) -> Response:
     """Build and encode a task's detail body, in the calling (worker) thread."""
     anomaly = _anomaly_of(node, anomalies)
@@ -204,6 +213,7 @@ def _detail_response(
                 _node_to_response(c, group_of=group_of, anomalies=anomalies)
                 for c in children
             ],
+            flow_root_id=flow_root_id,
             anomaly_detail=anomaly_response(anomaly) if anomaly is not None else None,
         )
     )
@@ -350,7 +360,7 @@ def _node_to_response(
     )
 
 
-def _resolve_node_alias(node: TaskNode, key: str | None) -> str:
+def _resolve_node_alias(node: TaskNode | NodeNaming, key: str | None) -> str:
     """Resolve display name for a graph node from task arguments.
 
     When a key is configured, extracts a value from the args (if key is a
@@ -385,6 +395,30 @@ def _resolve_node_alias(node: TaskNode, key: str | None) -> str:
     return node.name
 
 
+def _flow_response(
+    page: RootFlows, root_id: str, node_alias_key: str | None
+) -> FlowSummaryResponse:
+    """The root's flow summary, with ``member_name`` from the resolved aliases if a key is set."""
+    flow = FlowSummaryResponse.model_validate(
+        page.summaries[root_id], from_attributes=True
+    )
+    ends = (page.member_ends or {}).get(root_id)
+    if ends is not None:
+        flow.member_name = shared_last_segment(
+            _resolve_node_alias(end, node_alias_key) for end in ends
+        )
+    return flow
+
+
+def _flow_responses(
+    page: RootFlows, node_alias_key: str | None
+) -> dict[str, FlowSummaryResponse]:
+    """Each listed root's flow summary (see ``_flow_response``)."""
+    return {
+        r.task_id: _flow_response(page, r.task_id, node_alias_key) for r in page.roots
+    }
+
+
 def _node_to_graph_response(
     node: TaskNode,
     all_nodes: dict[str, TaskNode] | None = None,
@@ -392,6 +426,7 @@ def _node_to_graph_response(
     *,
     group_of: Callable[[str], ResolvedGroup],
     not_run_reason: ChordNotRunReason | None = None,
+    flow: FlowSummaryResponse | None = None,
     anomalies: Mapping[str, Anomaly] = _NO_ANOMALIES,
     containers: Collection[str] | None = None,
 ) -> GraphNodeResponse:
@@ -407,6 +442,7 @@ def _node_to_graph_response(
         not_run_reason: Why a CHORD's callback hasn't run; only known
             when the caller has the chord's whole graph (see
             ``chord_not_run_reasons``).
+        flow: The flow summary of a root in the graph list.
         anomalies: The flagged tasks by task ID (see ``AnomalyEvaluator``).
         containers: The children that aren't tasks, when ``all_nodes`` doesn't hold them all.
 
@@ -472,6 +508,7 @@ def _node_to_graph_response(
         queue=node.queue,
         routing_key=node.routing_key,
         not_run_reason=not_run_reason,
+        flow=flow,
         anomaly=_anomaly_kind(node, anomalies),
     )
 
@@ -1152,6 +1189,14 @@ def _add_task_routes(
         to_date: Annotated[
             datetime | None, Query(description="Filter by end date (ISO format)")
         ] = None,
+        updated_before: Annotated[
+            datetime | None,
+            Query(
+                description=(
+                    "Only tasks last updated before this time (ISO format, exclusive)"
+                )
+            ),
+        ] = None,
         hostname: Annotated[
             str | None,
             Query(description="Filter by exact worker nodename (name@host)"),
@@ -1203,9 +1248,11 @@ def _add_task_routes(
         task's furthest-along event that has one (a later retry beats an
         earlier one). ``task_group`` matches the task's group name exactly and
         ``tag`` one of its group's tags. ``within`` is a relative ``from_date``
-        (now minus it); pass one or the other. A returned row shows the task's
-        current values, which can differ from the filter if the task changed
-        while the list was built.
+        (now minus it); pass one or the other. ``from_date`` with
+        ``updated_before`` lists the runs one bucket of ``/stats/timeseries``
+        counts: both compare the time of the run's last event. A returned row
+        shows the task's current values, which can differ from the filter if
+        the task changed while the list was built.
         """
         states = params.parse_states(state)
         start = params.start_from(within, from_date, params.utcnow())
@@ -1221,6 +1268,7 @@ def _add_task_routes(
             name_exact=name_exact,
             from_date=start,
             to_date=to_date,
+            updated_before=updated_before,
             hostname=hostname,
             queue=queue,
             exception_type=exception_type,
@@ -1313,11 +1361,11 @@ def _add_task_routes(
         if found is None:
             raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
 
-        node, children = found
+        node, children, flow_root_id = found
         group_of = group_lookup(groups)
         anomalies = (await evaluator.evaluate()).anomalies
         return await run_in_threadpool(
-            _detail_response, node, children, group_of, anomalies
+            _detail_response, node, children, group_of, anomalies, flow_root_id
         )
 
     @router.get(
@@ -1336,7 +1384,7 @@ def _add_task_routes(
         if found is None:
             raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
 
-        _, children = found
+        children = found.children
         group_of = group_lookup(groups)
         anomalies = (await evaluator.evaluate()).anomalies
 
@@ -1391,16 +1439,19 @@ def _add_graph_routes(
         task_names = await _filter_task_names(store, group_of, task_group, tag)
         anomalies = (await evaluator.evaluate()).anomalies
 
-        # Roots plus the children the response reads, from one snapshot
+        # Roots plus the children the response reads, and each flow's summary;
+        # a flow is copied in short holds, so it is not one instant (see ``_read_flow``)
         def build() -> Response:
-            """Scan the store and encode the graph page (runs in a worker thread)."""
-            page = store.get_root_nodes_with_children(
+            """Scan the store, name flows and encode the page (runs in a worker thread)."""
+            page = store.get_root_flows(
                 limit=limit,
                 offset=offset,
                 from_date=start,
                 to_date=to_date,
                 task_names=task_names,
+                with_member_ends=node_alias_key is not None,
             )
+            flows = _flow_responses(page, node_alias_key)
             return _json_response(
                 GraphListResponse(
                     graphs=[
@@ -1409,6 +1460,7 @@ def _add_graph_routes(
                             page.related,
                             node_alias_key=node_alias_key,
                             group_of=group_of,
+                            flow=flows[r.task_id],
                             anomalies=anomalies,
                             containers=page.containers,
                         )

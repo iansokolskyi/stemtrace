@@ -2,7 +2,7 @@
 
 import bisect
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import datetime
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple
@@ -76,6 +76,8 @@ _HEADER_REASONS: dict[TaskState, tuple[int, ChordNotRunReason]] = {
     TaskState.REVOKED: (2, "header_revoked"),
     TaskState.IGNORED: (1, "header_ignored"),
 }
+# The states whose events ``chord_not_run_reasons`` reads (the only ones it ranks).
+CHORD_HEADER_STATES: frozenset[TaskState] = frozenset(_HEADER_REASONS)
 
 
 class NodeType(str, Enum):
@@ -2621,8 +2623,44 @@ class TaskGraph(BaseModel):
         return list(tally.counted()) if tally is not None else []
 
 
+class FlowView(NamedTuple):
+    """A cheap, unchanging copy of a node for reading a flow, several times cheaper than a ``TaskNode``."""
+
+    task_id: str
+    name: str
+    state: TaskState
+    node_type: NodeType
+    group_id: str | None
+    chord_id: str | None
+    children: tuple[str, ...]
+    events: tuple[TaskEvent, ...]
+
+
+_new_view = tuple.__new__  # skips the NamedTuple's Python-level ``__new__``
+
+# What ``flow_summary``, ``member_row_ends`` and ``chord_not_run_reasons`` read of a node.
+FlowNode = TaskNode | FlowView
+
+
+def flow_view(node: TaskNode, *, with_events: bool = False) -> FlowView:
+    """Copy what a flow summary reads of ``node``; ``events`` stay empty unless asked."""
+    return _new_view(
+        FlowView,
+        (
+            node.task_id,
+            node.name,
+            node.state,
+            node.node_type,
+            node.group_id,
+            node.chord_id,
+            tuple(node.children),
+            tuple(node.events) if with_events else (),
+        ),
+    )
+
+
 def chord_not_run_reasons(
-    nodes: Mapping[str, TaskNode],
+    nodes: Mapping[str, FlowNode],
 ) -> dict[str, ChordNotRunReason]:
     """Why each chord's callback hasn't run, by CHORD node ID.
 
@@ -2631,9 +2669,20 @@ def chord_not_run_reasons(
     other headers run; the worst outcome wins and clears only once a callback
     is drawn. ``nodes`` must hold the chord's whole graph.
     """
+    # Only a CHORD with no callback gets a reason, so only the members of its
+    # group are read: a plain group's events cost nothing (work is bounded by
+    # the number of nodes, not events).
+    chords = {
+        node_id: node.group_id
+        for node_id, node in nodes.items()
+        if node.node_type == NodeType.CHORD
+        and node.chord_id is None
+        and node.group_id is not None
+    }
+    candidates = set(chords.values())
     by_group: dict[str, tuple[int, ChordNotRunReason]] = {}
     for node in nodes.values():
-        if node.node_type != NodeType.TASK or node.group_id is None:
+        if node.node_type != NodeType.TASK or node.group_id not in candidates:
             continue
         ranked = _HEADER_REASONS.get(node.state)
         current = by_group.get(node.group_id)
@@ -2645,9 +2694,132 @@ def chord_not_run_reasons(
         ):
             by_group[node.group_id] = ranked
     return {
-        node_id: by_group[node.group_id][1]
-        for node_id, node in nodes.items()
-        if node.node_type == NodeType.CHORD
-        and node.chord_id is None
-        and node.group_id in by_group
+        node_id: by_group[group_id][1]
+        for node_id, group_id in chords.items()
+        if group_id in by_group
     }
+
+
+# A flow's state is the first state here that any of its TASK nodes maps to
+# (see _FLOW_STATE_OF); worst first.
+FLOW_STATE_ORDER: tuple[TaskState, ...] = (
+    TaskState.FAILURE,
+    TaskState.REVOKED,
+    TaskState.RETRY,
+    TaskState.STARTED,
+    TaskState.IGNORED,
+    TaskState.SUCCESS,
+)
+
+# A task state -> its place in FLOW_STATE_ORDER: a rejected task counts as
+# failed, a task that hasn't finished as still running.
+_FLOW_STATE_OF: dict[TaskState, TaskState] = {
+    TaskState.FAILURE: TaskState.FAILURE,
+    TaskState.REJECTED: TaskState.FAILURE,
+    TaskState.REVOKED: TaskState.REVOKED,
+    TaskState.RETRY: TaskState.RETRY,
+    TaskState.PENDING: TaskState.STARTED,
+    TaskState.RECEIVED: TaskState.STARTED,
+    TaskState.STARTED: TaskState.STARTED,
+    TaskState.IGNORED: TaskState.IGNORED,
+    TaskState.SUCCESS: TaskState.SUCCESS,
+}
+
+
+class FlowSummary(BaseModel):
+    """Totals over one flow's TASK nodes (see ``flow_summary``)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    task_count: int
+    state_counts: dict[str, int]
+    not_run_count: int
+    state: TaskState
+    member_count: int | None = None
+    member_name: str | None = None
+
+
+def member_row_ends(
+    nodes: Mapping[str, FlowNode], root_id: str
+) -> list[FlowNode] | None:
+    """The last task of each member of a container root; None for a TASK root.
+
+    Mirrors the flow page's ``layoutFlow`` (``partsOf``, ``rowFrom``): a member is a
+    row that starts at a task child, minus the chord's callback and Celery's
+    ``celery.chord_unlock`` poll task, and follows single task children until a node
+    of the root's group.
+    """
+    root = nodes[root_id]
+    if root.node_type == NodeType.TASK:
+        return None
+    # The callback is the child ``chord_id`` names, as ``/api/graphs`` sends it.
+    is_callback_child = (
+        root.node_type == NodeType.CHORD and root.chord_id in root.children
+    )
+    callback = root.chord_id if is_callback_child else None
+    ends: list[FlowNode] = []
+    for head in root.children:
+        if head in (root_id, callback) or head not in nodes:
+            continue
+        if nodes[head].node_type != NodeType.TASK:
+            continue
+        if nodes[head].name == _CHORD_UNLOCK_TASK:
+            continue
+        seen = {head}
+        current = nodes[head]
+        while current.group_id != root.group_id:
+            nexts = [c for c in current.children if c != current.task_id and c in nodes]
+            if (
+                len(nexts) != 1
+                or nodes[nexts[0]].node_type != NodeType.TASK
+                or nexts[0] in seen
+            ):
+                break
+            seen.add(nexts[0])
+            current = nodes[nexts[0]]
+        ends.append(current)
+    return ends
+
+
+def shared_last_segment(names: Iterable[str]) -> str | None:
+    """The last name segment when every name is the same and it isn't empty, else None.
+
+    Pulls names lazily and stops at the first one that differs.
+    """
+    first: str | None = None
+    for name in names:
+        if first is None:
+            first = name
+        elif name != first:
+            return None
+    if first is None:
+        return None
+    return first.rsplit(".", 1)[-1] or None
+
+
+def flow_summary(
+    nodes: Mapping[str, FlowNode],
+    root_id: str,
+    row_ends: list[FlowNode] | None = None,
+) -> FlowSummary:
+    """Summarize the flow rooted at ``root_id``; ``nodes`` must hold its whole graph.
+
+    ``row_ends`` is ``member_row_ends`` of the same graph, when the caller has it.
+
+    The state is the worst TASK state in ``FLOW_STATE_ORDER``, so a succeeded
+    root can head a failed flow. Without TASK nodes it is
+    the root's own state.
+    """
+    counts = Counter(
+        node.state for node in nodes.values() if node.node_type == NodeType.TASK
+    )
+    ends = member_row_ends(nodes, root_id) if row_ends is None else row_ends
+    worst = {_FLOW_STATE_OF[state] for state in counts}
+    return FlowSummary(
+        task_count=sum(counts.values()),
+        state_counts={s.value: counts[s] for s in TaskState if counts[s]},
+        not_run_count=len(chord_not_run_reasons(nodes)),
+        state=next((s for s in FLOW_STATE_ORDER if s in worst), nodes[root_id].state),
+        member_count=None if ends is None else len(ends),
+        member_name=None if ends is None else shared_last_segment(n.name for n in ends),
+    )

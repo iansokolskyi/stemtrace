@@ -128,6 +128,47 @@ uv lock
 uv lock --upgrade
 ```
 
+### UI text
+
+Every string in the React UI (`src/stemtrace/server/ui/frontend/`) follows eight copy rules.
+Check them when you add or change a label, a heading, a row or an empty state.
+
+1. **R1: Counts live in labelled slots.** Put a count in a column, a tag, a tile, or a muted
+   number beside a heading. Don't put it in a sentence, don't show a zero count, and cap large
+   counts (`99+`).
+2. **R2: Page headers hold a title and controls.** Don't add a count or a time-range sentence
+   beside the title. The time-range picker shows the range. Relative wording, such as "the last
+   6 hours", belongs in a tooltip.
+3. **R3: A row is a primary line over a metadata line.** Show the ID, worker, queue, times and
+   tags as separate elements, divided by CSS (`gap` or a 1 px rule). Render a fact that is only
+   sometimes true, such as `Callback not run`, as a tag that appears only when it's true.
+4. **R4: Column headers are one or two words.**
+5. **R5: A state is an icon or dot plus one word.** Raw Celery state names appear only in
+   event-level views.
+6. **R6: Empty states are short.** Write `No failures` and, at most, one hint. Don't recap counts
+   or reassure the reader.
+7. **R7: Headings don't restate the table.** A card with one list has no sub-heading.
+8. **R8: Use one sentence only for the most important state of a detail page**, such as the
+   callout of a stuck task. Write errors as `Couldn't load <thing>.` plus one reason sentence.
+
+Don't build a line from clipped phrases that you glue together with separators or commas.
+Write a full sentence, show separate labelled values, or delete the line when the screen already
+shows it.
+
+`npm run check` runs the copy guard (`scripts/check-copy.mjs`). It fails on `·`, `•`, `|` or a
+slash with a space on each side in JSX text, in JSX attribute strings, in string literals and in
+the fixed parts of template literals. Comments, regular expressions and type unions don't count.
+If a string holds a delimiter that your code splits on and never shows, add a comment on the
+same line or the line above that names the rule:
+
+```ts
+// copy-allow R3: a React key, never shown
+const key = `${state}|${retries}`
+```
+
+The fixtures in `tests/fixtures/copy-mutants.json` list what the guard flags and what it
+passes. Add a case there when you extend the guard.
+
 ## Pull Request Process
 
 1. **Fork & Branch**

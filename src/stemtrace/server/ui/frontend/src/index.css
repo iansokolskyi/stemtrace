@@ -1,108 +1,437 @@
 @import "tailwindcss";
-@import "react-day-picker/style.css";
 
+@import "./styles/tokens.css";
+
+/* Signal box tokens as Tailwind utilities (bg-surface, text-muted, ...). `inline` keeps the
+   var() references, so switching the theme only swaps the custom properties. */
+@theme inline {
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+  --color-ground: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-on-ink: var(--on-ink);
+  --color-rule: var(--rule);
+  --color-track: var(--track);
+  --color-hover: var(--hover);
+  --color-press: var(--press);
+  --color-skeleton: var(--skeleton);
+  --color-scrim: var(--scrim);
+  --color-sprout: var(--sprout);
+  --color-success: var(--success);
+  --color-band: var(--band);
+  --color-failure: var(--failure);
+  --color-retry: var(--retry);
+  --color-running: var(--running);
+  --color-pending: var(--pending);
+  --color-anomaly: var(--anomaly);
+  --color-success-t: var(--success-t);
+  --color-failure-t: var(--failure-t);
+  --color-retry-t: var(--retry-t);
+  --color-running-t: var(--running-t);
+  --color-pending-t: var(--pending-t);
+  --color-anomaly-t: var(--anomaly-t);
+  --color-on-success: var(--on-success);
+  --color-on-failure: var(--on-failure);
+  --color-on-retry: var(--on-retry);
+  --color-on-running: var(--on-running);
+  --color-on-pending: var(--on-pending);
+  --color-on-anomaly: var(--on-anomaly);
+  --shadow-pop: var(--shadow);
+  --shadow-side: var(--shadow-side);
+}
+
+/* The type scale: six steps and no others. Resetting the text namespace below drops Tailwind's
+   default size names; `npm run check` also rejects off-scale sizes. */
 @theme {
-  --font-sans: "JetBrains Mono", ui-monospace, monospace;
-
-  /* Task state colors */
-  --color-pending: #6b7280;
-  --color-received: #6b7280;
-  --color-started: #3b82f6;
-  --color-success: #22c55e;
-  --color-failure: #ef4444;
-  --color-retry: #f59e0b;
-  --color-revoked: #8b5cf6;
-  --color-rejected: #dc2626;
+  --text-*: initial;
+  --text-meta: 11px;
+  --text-meta--line-height: 1.45;
+  --text-small: 12px;
+  --text-small--line-height: 1.3333;
+  --text-body: 13px;
+  --text-body--line-height: 1.45;
+  --text-title: 15px;
+  --text-title--line-height: 1.35;
+  --text-page: 22px;
+  --text-page--line-height: 1.2;
+  --text-figure: 26px;
+  --text-figure--line-height: 1.15;
 }
 
 body {
-  @apply antialiased;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px / 1.45 var(--sans);
+  font-variant-numeric: tabular-nums;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
 }
 
-.task-state-badge {
-  @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium;
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 
-.task-state-pending {
-  @apply bg-gray-500/20 text-gray-400;
+/* A heading that only takes focus from script (tabindex -1) is a landing point, not a control:
+   no ring. It sits after the rule above and is unlayered like it, so it wins. */
+:is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 
-.task-state-received {
-  @apply bg-gray-500/20 text-gray-400;
+/* The one link style: ink text, muted underline 2px off, ink underline under the pointer.
+   `.link-quiet` is the breadcrumb's second style: muted, underlined only under the pointer. */
+.link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 2px;
+}
+.link:hover {
+  text-decoration-color: var(--ink);
+}
+.link-quiet {
+  color: var(--muted);
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+.link-quiet:hover {
+  color: var(--ink);
+  text-decoration: underline;
 }
 
-.task-state-started {
-  @apply bg-blue-500/20 text-blue-400;
+/* Selected navigation: ink fill in dark, raised tone in light (--sel-bg / --sel-fg). */
+.nav-item[aria-current="page"] {
+  background: var(--sel-bg);
+  color: var(--sel-fg);
 }
 
-.task-state-success {
-  @apply bg-green-500/20 text-green-400;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-.task-state-failure {
-  @apply bg-red-500/20 text-red-400;
+/* Retry: hatched at 45 degrees with 2px surface gaps, so it never reads by colour alone. */
+.retry-hatch {
+  background-image: repeating-linear-gradient(45deg, var(--retry) 0 3px, var(--surface) 3px 5px);
 }
 
-.task-state-retry {
-  @apply bg-amber-500/20 text-amber-400;
+/* The one table header (H3): a tinted band between two rules, 12/500 muted. Padding and height
+   stay with each table. */
+.th-band {
+  background: var(--band);
+  border-block: 1px solid var(--rule);
+  font-size: 12px;
+  line-height: 1.3333;
+  font-weight: 500;
+  color: var(--muted);
 }
 
-.task-state-revoked {
-  @apply bg-purple-500/20 text-purple-400;
+/* Flow timeline (components/flow/Gantt.tsx): rows lit by state through --c / --on like the
+   diagram's blocks; text 12 px sans with tabular figures. */
+.gantt-box {
+  overflow: auto;
+  max-height: 440px;
+  min-width: 0;
+  border-radius: 0 0 8px 8px;
+  background: var(--surface);
+}
+.gantt-axis {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: block;
+  background: var(--surface);
+}
+.gantt {
+  display: block;
+}
+.gantt text,
+.gantt-axis text {
+  font: 12px var(--sans);
+  font-variant-numeric: tabular-nums;
+  fill: var(--ink);
+}
+.gantt text.gantt-m,
+.gantt-axis text.gantt-m {
+  fill: var(--muted);
+}
+.gantt .gantt-tag {
+  color: var(--muted);
+}
+.gantt .gantt-tag text {
+  fill: var(--muted);
+}
+.gantt text.gantt-cp {
+  font-weight: 500;
+}
+.gantt text.gantt-id {
+  font-family: var(--mono);
+}
+.gantt-grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.gantt-row {
+  cursor: pointer;
+  outline: none;
+}
+.gantt-bg {
+  fill: transparent;
+}
+.gantt-row:hover .gantt-bg {
+  fill: var(--hover);
+}
+.gantt-row.sel .gantt-bg {
+  fill: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+.gantt-row:focus-visible .gantt-bg {
+  fill: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.gantt-mark {
+  fill: var(--c);
+}
+.gantt-ico {
+  color: var(--on);
+}
+.gantt-rl {
+  stroke: var(--rule);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.gantt-wait {
+  fill: var(--track);
+}
+.gantt-sched,
+.gantt-notrun {
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1 6;
+}
+.gantt-run {
+  fill: var(--c);
+}
+.gantt-crit {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  paint-order: stroke;
+}
+.gantt-cutmark {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.gantt-cpl {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
 
-.task-state-rejected {
-  @apply bg-red-600/20 text-red-500;
+/* Flow track diagram (components/flow/FlowDiagram.tsx): a box that scrolls both ways, tracks
+   2.5px (3px lit in the failure colour), blocks lit by state through --c / --on. */
+.flow-box {
+  overflow: auto;
+  max-height: 520px;
+  min-width: 0;
+  border-radius: 8px;
+  background: var(--surface);
+}
+.flow-box svg {
+  display: block;
+}
+.flow-track {
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.flow-track-bad {
+  stroke: var(--failure);
+  stroke-width: 3;
+}
+.flow-track-nr {
+  stroke-dasharray: 0.1 8;
+  stroke-width: 3;
+}
+.flow-cbox {
+  fill: var(--raised);
+}
+.s-success {
+  --c: var(--success);
+  --on: var(--on-success);
+}
+.s-failure {
+  --c: var(--failure);
+  --on: var(--on-failure);
+}
+.s-retry {
+  --c: var(--retry);
+  --on: var(--on-retry);
+}
+.s-running {
+  --c: var(--running);
+  --on: var(--on-running);
+}
+.s-pending {
+  --c: var(--pending);
+  --on: var(--on-pending);
+}
+.flow-btn {
+  color: var(--ink);
+}
+.flow-btn .fb {
+  fill: var(--surface);
+}
+.flow-btn:hover .fb {
+  fill: var(--bg);
+}
+.flow-btn text {
+  font: 12px var(--sans);
+  fill: var(--muted);
+}
+.flow-btn text .t1 {
+  font-weight: 500;
+  fill: var(--ink);
+}
+.flow-btn text.t1 {
+  font-weight: 500;
+  fill: var(--ink);
+}
+.fn,
+.flow-btn {
+  cursor: pointer;
+  outline: none;
+}
+.fn {
+  color: var(--on);
+}
+.fn .blk {
+  fill: var(--c);
+}
+.fn:hover .blk {
+  filter: brightness(1.12);
+}
+.fn .ring,
+.flow-btn .ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  opacity: 0;
+}
+.fn.sel .ring,
+.fn:focus-visible .ring,
+.flow-btn:focus-visible .ring {
+  opacity: 1;
+}
+.fn.sel .ring {
+  stroke-width: 3.5;
+}
+.fn text {
+  font: 12px var(--sans);
+  fill: var(--on);
+}
+.fn text.t1 {
+  font-weight: 500;
+}
+.fn text.rt {
+  text-anchor: end;
+  font-weight: 400;
+}
+.fn text.mono {
+  font-family: var(--mono);
+}
+.fn.nr {
+  color: var(--muted);
+}
+.fn.nr .blk {
+  fill: var(--surface);
+  stroke: var(--track);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.fn.nr text {
+  fill: var(--muted);
+}
+.fcont {
+  color: var(--on);
+}
+.fcont .hit {
+  fill: transparent;
+}
+.fcont .cmk {
+  fill: var(--c);
+}
+.fcont .ctitle {
+  font: 500 12px var(--sans);
+  fill: var(--ink);
+}
+.fcont .ctitle.c2 {
+  font-weight: 400;
+  fill: var(--muted);
+}
+.fcont .ctitle .bad {
+  fill: var(--failure-t);
+  font-weight: 500;
 }
 
-.task-state-ignored {
-  @apply bg-zinc-500/20 text-zinc-400;
+/* Overview worker strip: a rule runs the full card width above every row of cells, however many
+   cells the last row holds. The first cell of each row draws it; the column counts match the
+   grid's breakpoints in WorkerStrip.tsx. */
+.worker-strip {
+  container-type: inline-size;
 }
-
-/* React Flow customization */
-.react-flow__node {
-  @apply rounded-lg border border-slate-700 bg-slate-800 shadow-lg;
+.worker-cell::before {
+  content: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100cqw;
+  height: 1px;
+  background: var(--rule);
+  /* Later cells paint after this one; without it an offline cell's tint covers the rule */
+  z-index: 1;
 }
-
-.react-flow__edge-path {
-  @apply stroke-slate-500;
+/* The selected cell's 2px outline is a border above the rules (z-index 1): an outline would be
+   painted under the rule of its own row and lose its top edge */
+.worker-cell[data-on]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--ink);
+  pointer-events: none;
+  z-index: 2;
 }
-
-.react-flow__controls {
-  @apply bg-slate-800 border-slate-700;
+.worker-cell:nth-child(2n + 1)::before {
+  content: "";
 }
-
-.react-flow__controls-button {
-  @apply bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700;
+/* The widths of the strip's grid classes: they read the page's column, not the window, and sit 20px under the window sizes they replace so a scrollbar does not tip them */
+@container (min-width: 600px) {
+  .worker-cell:nth-child(2n + 1)::before {
+    content: none;
+  }
+  .worker-cell:nth-child(3n + 1)::before {
+    content: "";
+  }
 }
-
-/* Hide handles on header label nodes inside containers */
-.header-label-node .react-flow__handle {
-  display: none !important;
-}
-
-/* Hide handles on container nodes (GROUP/CHORD) - edges connect but handles hidden */
-.container-node .react-flow__handle {
-  opacity: 0 !important;
-  width: 8px;
-  height: 8px;
-}
-
-/* Hide left handles on container child nodes (only show right for edges) */
-.container-child .react-flow__handle-left,
-.container-child .react-flow__handle-top,
-.container-child .react-flow__handle-bottom {
-  display: none !important;
-}
-
-/* Make right handle on container children subtle */
-.container-child .react-flow__handle-right {
-  width: 6px;
-  height: 6px;
-  opacity: 0.5;
-}
-
-/* Allow task nodes to expand based on content, but not container nodes */
-.react-flow__node-default:not(.container-node) {
-  width: auto !important;
+@container (min-width: 960px) {
+  .worker-cell:nth-child(3n + 1)::before {
+    content: none;
+  }
+  .worker-cell:nth-child(5n + 1)::before {
+    content: "";
+  }
 }

@@ -123,7 +123,7 @@ def test_a_store_that_did_not_change_never_recomputes() -> None:
         clock.advance(hours * 3600)
         _roots(store)
         _roots(store, from_date=NOW - 2 * HOUR)
-        store.get_root_nodes_with_children(limit=1, to_date=NOW)
+        store.get_root_flows(limit=1, to_date=NOW)
     assert store.computes == 1
 
 
@@ -237,7 +237,7 @@ def test_listing_snapshots_the_roots_and_not_their_task_children() -> None:
     store.add_event(_ev("root", 3 * HOUR))
     for i in range(30):
         store.add_event(_ev(f"child{i}", HOUR, parent_id="root"))
-    page = store.get_root_nodes_with_children(limit=10)
+    page = store.get_root_flows(limit=10)
     assert set(page.related) == {"root"}
     assert page.containers == set()
     assert page.total == 1
@@ -248,7 +248,7 @@ def test_a_root_group_is_snapshotted_with_its_members() -> None:
     store = GraphStore()
     for member in ("m1", "m2"):
         store.add_event(_ev(member, HOUR, group_id="g1"))
-    page = store.get_root_nodes_with_children(limit=10)
+    page = store.get_root_flows(limit=10)
     assert [r.task_id for r in page.roots] == ["group:g1"]
     assert set(page.related) == {"group:g1", "m1", "m2"}
     assert page.containers == set()
@@ -387,7 +387,7 @@ def test_cached_list_equals_the_oracle_whenever_the_cache_is_fresh(chunk: int) -
                 store._graph.root_ids
             ), (seed, position)
             assert everyone_total == len(store._graph.root_ids), (seed, position)
-            listed = store.get_root_nodes_with_children(
+            listed = store.get_root_flows(
                 limit=1000, from_date=from_date, to_date=to_date
             )
             cache = store._flow_cache
@@ -399,7 +399,7 @@ def test_cached_list_equals_the_oracle_whenever_the_cache_is_fresh(chunk: int) -
             # The uncached list (the same store with no gate), not the oracle:
             # the oracle walks children, the store walks parent chains, and
             # they differ while a flow's events are still arriving.
-            plain = twin.get_root_nodes_with_children(
+            plain = twin.get_root_flows(
                 limit=1000, from_date=from_date, to_date=to_date
             )
             where = (seed, position, from_date, to_date)
@@ -631,7 +631,7 @@ def test_a_root_with_a_missing_child_lists_it_as_a_container() -> None:
     store.add_event(_ev("kid", HOUR, parent_id="root"))
     with store._lock:
         store._graph.nodes["root"].children.append("ghost")
-    page = store.get_root_nodes_with_children(limit=10)
+    page = store.get_root_flows(limit=10)
     assert page.containers == {"ghost"}
 
 
@@ -668,9 +668,9 @@ def test_the_task_name_filter_reads_live_nodes_inside_the_gap() -> None:
     store = _store(clock)
     store.add_event(_ev("a", 3 * HOUR, name="t.one"))
     store.add_event(_ev("b", 2 * HOUR, name="t.one"))
-    assert store.get_root_nodes_with_children(task_names={"t.two"}).total == 0
+    assert store.get_root_flows(task_names={"t.two"}).total == 0
     store.add_event(_ev("a-kid", HOUR, parent_id="a", name="t.two"))
-    page = store.get_root_nodes_with_children(task_names={"t.two"})
+    page = store.get_root_flows(task_names={"t.two"})
     assert [r.task_id for r in page.roots] == ["a"]
     assert store.computes == 1
 

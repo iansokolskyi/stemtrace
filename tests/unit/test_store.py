@@ -128,30 +128,82 @@ class TestGraphStoreConsistency:
         found = store.get_node_with_children("parent")
 
         assert found is not None
-        node, children = found
+        node, children, _ = found
         assert node.children == [c.task_id for c in children]
         assert lock.interleavings == 1
 
     def test_get_node_with_children_missing_returns_none(self) -> None:
         assert GraphStore().get_node_with_children("missing") is None
 
-    def test_get_root_nodes_with_children_returns_roots_and_children(self) -> None:
+    def test_get_root_flows_returns_roots_children_and_whole_graph_summaries(
+        self,
+    ) -> None:
         store = GraphStore()
         store.add_event(_task_event("root", TaskState.STARTED, 0))
         store.add_event(_task_event("child", TaskState.SUCCESS, 1, parent_id="root"))
-        store.add_event(_task_event("other-root", TaskState.SUCCESS, 2))
+        store.add_event(_task_event("grand", TaskState.FAILURE, 2, parent_id="child"))
+        store.add_event(_task_event("other-root", TaskState.SUCCESS, 3))
 
-        page = store.get_root_nodes_with_children(limit=1)
+        page = store.get_root_flows(limit=1)
 
         assert [r.task_id for r in page.roots] == ["other-root"]
         assert set(page.related) == {"other-root"}
+        assert set(page.summaries) == {"other-root"}
         assert page.total == 2
-        page = store.get_root_nodes_with_children(limit=1, offset=1)
+        page = store.get_root_flows(limit=1, offset=1)
+        summaries = page.summaries
         assert [r.task_id for r in page.roots] == ["root"]
-        # A root with events of its own is not timed from its children.
+        # A root with events of its own is not timed from its children; the
+        # summary still covers the whole graph.
         assert set(page.related) == {"root"}
         assert page.roots[0].children == ["child"]
         assert page.containers == set()
+        assert summaries["root"].task_count == 3
+        assert summaries["root"].state_counts == {
+            "STARTED": 1,
+            "SUCCESS": 1,
+            "FAILURE": 1,
+        }
+        assert summaries["root"].state == TaskState.FAILURE
+
+    def test_get_root_flows_returns_copies_of_the_nodes_it_hands_out(self) -> None:
+        store = GraphStore()
+        store.add_event(_task_event("root", TaskState.STARTED, 0))
+        store.add_event(_task_event("child", TaskState.STARTED, 1, parent_id="root"))
+
+        page = store.get_root_flows()
+        store.add_event(_task_event("root", TaskState.SUCCESS, 5))
+        store.add_event(_task_event("child", TaskState.FAILURE, 6, parent_id="root"))
+
+        assert page.roots[0].state == TaskState.STARTED
+        assert page.related["root"].state == TaskState.STARTED
+
+    def test_get_root_flows_takes_one_hold_for_the_page_then_slice_holds_per_flow(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        store = GraphStore()
+        for i in range(5):
+            store.add_event(_task_event(f"root-{i}", TaskState.SUCCESS, i))
+            store.add_event(
+                _task_event(
+                    f"child-{i}", TaskState.SUCCESS, 10 + i, parent_id=f"root-{i}"
+                )
+            )
+            store.add_event(
+                _task_event(
+                    f"leaf-{i}", TaskState.SUCCESS, 20 + i, parent_id=f"child-{i}"
+                )
+            )
+        # Counts every acquisition (the callback runs before each one)
+        lock = InterleavingLock(store._lock, lambda: None)
+        monkeypatch.setattr(store, "_lock", lock)
+
+        page = store.get_root_flows(limit=100)
+
+        assert len(page.roots) == 5
+        assert [s.task_count for s in page.summaries.values()] == [3] * 5
+        # The page hold, then one slice hold for each root (a slice fills across levels)
+        assert lock.interleavings == 1 + 5
 
 
 @pytest.fixture

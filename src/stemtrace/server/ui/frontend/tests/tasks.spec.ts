@@ -18,7 +18,7 @@ test.describe('Tasks Page', () => {
       // Set up mock API with default data
       await setupMockApi(page)
     }
-    await page.goto('/')
+    await page.goto('/executions')
   })
 
   test('displays task list', async ({ page }) => {
@@ -81,7 +81,7 @@ test.describe('Tasks Page - State Filtering', () => {
     if (!isRealMode) {
       await setupMockApi(page)
     }
-    await page.goto('/')
+    await page.goto('/executions')
     await page.waitForLoadState('networkidle')
 
     // Look for state filter dropdown
@@ -110,7 +110,7 @@ test.describe('Tasks Page - Mock Scenarios', () => {
     const mockApi = await setupMockApi(page, { useDefaults: false })
     expect(mockApi.tasks.length).toBe(0)
 
-    await page.goto('/')
+    await page.goto('/executions')
     await page.waitForLoadState('networkidle')
 
     // Page should load without errors even with no data
@@ -122,7 +122,7 @@ test.describe('Tasks Page - Mock Scenarios', () => {
     const testTask = createSuccessTask('test.my_custom_task', 42)
     mockApi.addTask(testTask)
 
-    await page.goto('/')
+    await page.goto('/executions')
     await page.waitForLoadState('networkidle')
 
     // Should show our custom task
@@ -139,7 +139,7 @@ test.describe('Tasks Page - Mock Scenarios', () => {
     )
     mockApi.addTask(failedTask)
 
-    await page.goto('/')
+    await page.goto('/executions')
     await page.waitForLoadState('networkidle')
 
     // Should show the failed task
@@ -147,14 +147,14 @@ test.describe('Tasks Page - Mock Scenarios', () => {
     await expect(taskName).toBeVisible()
 
     // Should show FAILURE state badge (use locator to find badge near task)
-    // The badge has class 'task-state-badge' and contains FAILURE text
-    const failureBadge = page.locator('.task-state-badge:has-text("FAILURE")')
+    // The state chip carries the state in data-state and shows the word "Failure"
+    const failureBadge = page.locator('[data-state="FAILURE"]')
     await expect(failureBadge).toBeVisible()
   })
 })
 
 test.describe('Tasks Page - exact task filter', () => {
-  // Opened by the registry's "View runs", here straight from the URL
+  // Opened by a Registry row, here straight from the URL
   test.skip(isRealMode, 'Mock-only test')
 
   async function openWithExactName(page: Page) {
@@ -174,7 +174,7 @@ test.describe('Tasks Page - exact task filter', () => {
   test('shows the task name as a chip and lists only that task', async ({ page }) => {
     await openWithExactName(page)
 
-    await expect(chip(page)).toHaveText(/^Task:\s*app\.add\s*×$/)
+    await expect(chip(page)).toHaveText(/^Task\s*app\.add\s*×$/)
     // The SUCCESS run of app.add: not app.add_numbers, not the failed run
     await expect(rows(page)).toHaveCount(1)
     await expect(rows(page).first()).toContainText('app.add')
@@ -197,7 +197,7 @@ test.describe('Tasks Page - exact task filter', () => {
   test('Clear removes the chip with the other filters', async ({ page }) => {
     await openWithExactName(page)
 
-    await page.getByRole('button', { name: 'Clear' }).click()
+    await page.getByRole('button', { name: 'Clear all', exact: true }).click()
 
     await expect(chip(page)).toHaveCount(0)
     const search = new URL(page.url()).searchParams
