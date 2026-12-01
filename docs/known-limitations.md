@@ -44,19 +44,13 @@ worker can. See [No workers online](features.md#no-workers-online).
 
 Workaround: an answer to `inspect`, or an event from the worker, ends the item.
 
-## The graph list holds the store lock for the whole store with `from_date`
+## Filtering the graph list by task group or tag scans the whole store
 
-`GET /api/graphs` with `from_date` (a Flows link with an explicit date, or a script) scans every
-flow under one store lock hold. One run measured 167 ms at 100,000 one-task flows. Event intake
-waits for that time on each such request.
+`GET /api/graphs` filtered by `task_group` or `tag` walks every task in the store under one store
+lock hold, so event intake waits for that walk on each such request. The unfiltered graph list,
+`from_date`/`to_date` and the task lists (`GET /api/tasks`) hold the lock only for short copies.
 
-Workaround: none. Open the Flows page without `from_date` where you can.
-
-## The unfiltered graph list hold grows with the number of roots
-
-The unfiltered `GET /api/graphs` copies its root lists under the store lock, and the copy grows
-with the number of roots. It measured about 18 to 24 ms at 100,000 roots. The page, the Flows
-list, reads it as you scroll and on live updates.
+Workaround: none. The scan time grows with the number of tasks the store holds (`max_nodes`).
 
 ## Intake into a group with chained members stays slow
 
