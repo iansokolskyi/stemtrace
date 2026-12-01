@@ -5,6 +5,7 @@ from __future__ import annotations
 import gc
 import sys
 import time
+import tracemalloc
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 
@@ -240,72 +241,80 @@ def _best_hold_s(
 
 
 # Graph lists read a published snapshot of the flow order and times: their holds
-# copy nothing per root. Past the L2 cache a store's hold can rise by a cache cost
-# that depends on the host (CI runners showed up to +0.08 ms from 30k to 60k
-# roots), so no fixed ratio fits every host. The bound is relative instead: the
-# growth from 30k to 60k roots must stay under a share of what a list copy of
-# the flow order grows by on the same host, measured in the same interleaved
-# tries. A copy of the order or of the times dict held in a
-# scan grows by at least that much, so it exceeds the share.
+# copy nothing per root. A copy of the order, the times or the node keys held in
+# a scan allocates at least 8 bytes a root, so the memory a hold allocates is the
+# deterministic signal: it is the same at 30k and 60k roots, where timing is not
+# (a host's cache costs flaked this on CI). Work that allocates nothing, such as
+# a membership test in C, is seen only by the wall-clock check of the task scans.
 GRAPH_SCANS = {
     "root_flows_unfiltered",
     "root_flows_from",
     "root_flows_to",
     "root_nodes_from",
 }
-GRAPH_COPY_SHARE = 0.4
+ALLOC_SLACK_BYTES = 4_096  # a copy of 30k more roots is 240,000
 TASK_FACTOR, TASK_SLACK_S = 2.0, 0.003
 
 
-def order_of(store: GraphStore) -> list[str]:
-    """The published flow order a graph list reads (set by the warm-up scan)."""
-    cache = store._flow_cache
-    assert cache is not None, "run a scan first so the flow order is published"
-    return cache.order
+class _AllocLock:
+    """An RLock that records the peak bytes allocated inside every outermost hold."""
+
+    def __init__(self, lock: Any) -> None:
+        self._lock = lock
+        self._depth = 0
+        self._base = 0
+        self.peak = 0
+
+    def __enter__(self) -> None:
+        self._lock.acquire()
+        self._depth += 1
+        if self._depth == 1:
+            tracemalloc.reset_peak()
+            self._base = tracemalloc.get_traced_memory()[0]
+
+    def __exit__(self, *exc: object) -> None:
+        if self._depth == 1:
+            self.peak = max(self.peak, tracemalloc.get_traced_memory()[1] - self._base)
+        self._depth -= 1
+        self._lock.release()
 
 
-def _best_graph_costs(
-    reference: GraphStore, large: GraphStore, scan: Callable[[GraphStore], object]
-) -> tuple[float, float, float, float]:
-    """Best holds and best order-list copies of both stores, alternated each try so drift hits all four."""
-    best = [float("inf")] * 4
-    gc_was_on = gc.isenabled()
-    gc.disable()
+def _peak_hold_bytes(store: GraphStore, scan: Callable[[GraphStore], object]) -> int:
+    """The most bytes any one store-lock hold of ``scan`` allocated."""
+    real = store._lock
+    tracked = _AllocLock(real)
+    store._lock = tracked  # type: ignore[assignment]  # same protocol
+    tracemalloc.start()
     try:
-        for _ in range(HOLD_TRIES):
-            for i, store in enumerate((reference, large)):
-                best[i] = min(best[i], _best_hold_s(store, scan, tries=1))
-                since = time.perf_counter()
-                list(order_of(store))
-                best[2 + i] = min(best[2 + i], time.perf_counter() - since)
+        scan(store)
     finally:
-        if gc_was_on:
-            gc.enable()
-    return best[0], best[1], best[2], best[3]
+        tracemalloc.stop()
+        store._lock = real
+    return tracked.peak
 
 
-@pytest.mark.parametrize("scan", SCANS)
+@pytest.mark.parametrize("scan", sorted(GRAPH_SCANS))
+def test_graph_scan_hold_allocates_no_more_at_more_roots(
+    scan: str, mid_roots_store: GraphStore, many_roots_store: GraphStore
+) -> None:
+    """A hold that copies the order, the times or the node keys allocates per root."""
+    run = SCANS[scan]
+    # The first scan publishes the flow order; measure the warm path.
+    run(mid_roots_store)
+    run(many_roots_store)
+    small = _peak_hold_bytes(mid_roots_store, run)
+    big = _peak_hold_bytes(many_roots_store, run)
+    assert big <= small + ALLOC_SLACK_BYTES, (
+        f"{scan}: a hold allocated {small} bytes at {GRAPH_MID} roots, {big} at {GRAPH_BIG}"
+    )
+
+
+@pytest.mark.parametrize("scan", sorted(set(SCANS) - GRAPH_SCANS))
 def test_scan_lock_hold_in_wall_clock_stays_near_the_smaller_store(
-    scan: str,
-    small_store: GraphStore,
-    big_store: GraphStore,
-    mid_roots_store: GraphStore,
-    many_roots_store: GraphStore,
+    scan: str, small_store: GraphStore, big_store: GraphStore
 ) -> None:
     """C-level work (a sort, a copy) is invisible to the trace count; time it."""
     run = SCANS[scan]
-    if scan in GRAPH_SCANS:
-        run(mid_roots_store)
-        run(many_roots_store)
-        small, big, copy_small, copy_big = _best_graph_costs(
-            mid_roots_store, many_roots_store, run
-        )
-        allowed = GRAPH_COPY_SHARE * (copy_big - copy_small)
-        assert big - small <= allowed, (
-            f"{scan}: {small * 1000:.2f} ms at {GRAPH_MID}, {big * 1000:.2f} ms at "
-            f"{GRAPH_BIG}; an order-list copy grows {(copy_big - copy_small) * 1000:.2f} ms"
-        )
-        return
     run(small_store)
     run(big_store)
     small = _best_hold_s(small_store, run)
