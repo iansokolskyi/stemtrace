@@ -512,6 +512,18 @@ def test_get_root_flows_keeps_the_state_a_node_had_when_it_was_copied(
         assert len(ends["m1"].events) == 1
 
 
+def test_get_root_flows_copies_the_events_of_a_row_end_that_is_not_a_child() -> None:
+    store = _generated("rows")  # each member's row ends in a grandchild of the root
+    live_events = store._graph.nodes["m11"].events
+
+    page = store.get_root_flows(limit=1, with_member_ends=True)
+
+    ends = {e.task_id: e for e in next(iter((page.member_ends or {}).values()))}
+    assert set(ends) == {"m11", "m12", "m13"}
+    assert ends["m11"].events == live_events
+    assert ends["m11"].events is not live_events
+
+
 def test_get_root_flows_reads_a_node_with_more_children_than_a_slice() -> None:
     store = GraphStore()
     _member(store, 0, group=None)
