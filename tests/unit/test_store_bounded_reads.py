@@ -68,9 +68,17 @@ def big_store() -> GraphStore:
 GRAPH_MID, GRAPH_BIG = 30_000, 60_000
 
 
-def _roots_store(count: int) -> GraphStore:
-    """One event a root: the cheapest store with enough roots for a copy to show."""
-    store = GraphStore(max_nodes=count + 10_000)
+def _roots_store(count: int, *, frozen_clock: bool = False) -> GraphStore:
+    """One event a root: the cheapest store with enough roots for a copy to show.
+
+    With ``frozen_clock`` the flow-time gate never opens, so a change after the
+    first scan is read through the published snapshot, never recomputed.
+    """
+    store = (
+        GraphStore(max_nodes=count + 10_000, clock=lambda: 0.0)
+        if frozen_clock
+        else GraphStore(max_nodes=count + 10_000)
+    )
     for i in range(count):
         store.add_event(
             TaskEvent(
@@ -92,6 +100,16 @@ def mid_roots_store() -> GraphStore:
 @pytest.fixture(scope="module")
 def many_roots_store() -> GraphStore:
     return _roots_store(GRAPH_BIG)
+
+
+@pytest.fixture(scope="module")
+def late_mid_store() -> GraphStore:
+    return _roots_store(GRAPH_MID, frozen_clock=True)
+
+
+@pytest.fixture(scope="module")
+def late_many_store() -> GraphStore:
+    return _roots_store(GRAPH_BIG, frozen_clock=True)
 
 
 class _CountingLock:
@@ -249,8 +267,11 @@ def _best_hold_s(
 #   (iterate, contain, index, slice, keys, values, items, get, set, insert) and
 #   raise on any other. A scan, a search, a max or a reversed walk of those
 #   containers is counted or raises.
-# Not covered: work on a container outside the snapshot that neither allocates nor
-# raises, such as a non-allocating scan of the graph's node dict.
+# Covered: the holds of the four graph scans on a static store, and with one root
+# added after the publish (the late-root path: timing the root, ``extra_order``, the
+# merge in ``_merged_order``). Not covered: work on a container outside the snapshot
+# that neither allocates nor raises, such as a non-allocating scan of the graph's
+# node dict; late roots in numbers (one late root a measurement, not a burst).
 GRAPH_SCANS = {
     "root_flows_unfiltered",
     "root_flows_from",
@@ -496,6 +517,34 @@ _REFUSED_READS: dict[str, Callable[[Any, GraphStore], object]] = {
 }
 
 
+def _add_late_root(store: GraphStore, task_id: str) -> None:
+    """A root first seen after the snapshot was published."""
+    store.add_event(
+        TaskEvent(
+            task_id=task_id, name="app.flow", state=TaskState.SUCCESS, timestamp=NOW
+        )
+    )
+
+
+@pytest.mark.parametrize("scan", sorted(GRAPH_SCANS))
+def test_graph_scan_hold_reads_no_more_with_a_late_root_at_more_roots(
+    scan: str, late_mid_store: GraphStore, late_many_store: GraphStore
+) -> None:
+    """The first scan after a new root times it and, unfiltered, merges the late roots in."""
+    run = SCANS[scan]
+    run(late_mid_store)
+    run(late_many_store)
+    # A fresh root for each measurement: a root that was timed is not timed again.
+    _add_late_root(late_mid_store, f"late-{scan}")
+    _add_late_root(late_many_store, f"late-{scan}")
+    small = _hold_reads(late_mid_store, run)
+    big = _hold_reads(late_many_store, run)
+    assert small > 0, f"{scan}: the late-root path was not metered"
+    assert big <= small, (
+        f"{scan}: a hold read {small} elements at {GRAPH_MID} roots, {big} at {GRAPH_BIG}"
+    )
+
+
 @pytest.mark.parametrize("name", sorted(_O_N_READS))
 def test_snapshot_proxies_count_a_read_of_every_root(
     name: str, mid_roots_store: GraphStore
@@ -507,13 +556,9 @@ def test_snapshot_proxies_count_a_read_of_every_root(
 
 def test_snapshot_proxy_counts_a_read_of_the_late_roots() -> None:
     """Positive control for ``extra_order``: empty in a static store, so it needs a late root."""
-    store = _roots_store(50)
+    store = _roots_store(50, frozen_clock=True)
     _FLOW_SCAN(store)
-    store.add_event(
-        TaskEvent(
-            task_id="late", name="app.flow", state=TaskState.SUCCESS, timestamp=NOW
-        )
-    )
+    _add_late_root(store, "late")
     _FLOW_SCAN(store)  # times the late root: it joins ``extra_order``
     cache = store._flow_cache
     assert cache is not None
