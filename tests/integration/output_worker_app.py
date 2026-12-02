@@ -211,8 +211,8 @@ def replaced(self: Task) -> None:
 def _touch_after_first_sleep(marker: str | None) -> float:
     """Sleep once, then create ``marker``; return the seconds slept.
 
-    The marker proves the task has already been through ``time.sleep``, so a signal
-    sent once it exists lands while the task sleeps, not while it starts up.
+    The marker proves the task has been through ``time.sleep`` once, so it is past
+    start-up; the test then waits a moment so the next sleep has begun.
     """
     if marker is None:
         return 0.0
@@ -229,7 +229,7 @@ _MARKER_DELAY_S = 0.2
 def sleepy(seconds: float, marker: str | None = None) -> str:
     """Run for ``seconds``, long enough to stop the worker meanwhile.
 
-    With ``marker``, create that file after the first 0.2 s asleep.
+    With ``marker``, create that file after the first 0.2 s asleep, then sleep on.
     """
     time.sleep(seconds - _touch_after_first_sleep(marker))
     return "slept"

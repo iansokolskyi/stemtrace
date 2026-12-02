@@ -31,6 +31,7 @@ needs_celery_55 = pytest.mark.skipif(
 )
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TIMEOUT_SECONDS = 60
+MARKER_SETTLE_S = 0.3
 
 
 def _redis_available() -> bool:
@@ -170,6 +171,8 @@ def _start_sleepy(
         while not marker.exists():
             assert time.monotonic() < deadline, "the task never wrote its marker"
             time.sleep(0.05)
+        # The task sleeps again straight after writing the marker; let it get there.
+        time.sleep(MARKER_SETTLE_S)
     return task_id
 
 

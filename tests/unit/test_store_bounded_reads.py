@@ -15,7 +15,7 @@ from stemtrace.core.events import TaskEvent, TaskState
 from stemtrace.server.store import GraphStore
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
 NOW = datetime(2026, 10, 18, 12, 0, tzinfo=timezone.utc)
 LIMIT = 50
@@ -241,11 +241,13 @@ def _best_hold_s(
 
 
 # Graph lists read a published snapshot of the flow order and times: their holds
-# copy nothing per root. A copy of the order, the times or the node keys held in
-# a scan allocates at least 8 bytes a root, so the memory a hold allocates is the
-# deterministic signal: it is the same at 30k and 60k roots, where timing is not
-# (a host's cache costs flaked this on CI). Work that allocates nothing, such as
-# a membership test in C, is seen only by the wall-clock check of the task scans.
+# copy nothing per root. Two deterministic checks guard that, because timing is
+# not one (a host's cache costs flaked it on CI):
+# - bytes allocated in a hold: a copy of any container grows it by 8+ bytes a root;
+# - elements of the flow order, the times and the late-root list that a hold
+#   reads (a scan, a membership test, a max): the work an allocation can't show.
+# Not covered: work that neither allocates nor reads those three, such as a
+# non-allocating scan of the graph's node dict.
 GRAPH_SCANS = {
     "root_flows_unfiltered",
     "root_flows_from",
@@ -256,14 +258,83 @@ ALLOC_SLACK_BYTES = 4_096  # a copy of 30k more roots is 240,000
 TASK_FACTOR, TASK_SLACK_S = 2.0, 0.003
 
 
-class _AllocLock:
-    """An RLock that records the peak bytes allocated inside every outermost hold."""
+class _Meter:
+    """Counts the elements a store lock holder reads of the instrumented containers."""
 
-    def __init__(self, lock: Any) -> None:
+    def __init__(self) -> None:
+        self.holding = False
+        self.reads = 0
+
+    def add(self, count: int) -> None:
+        if self.holding:
+            self.reads += count
+
+
+class _CountedList(list[str]):
+    """A list that counts the elements each read touches while the lock is held."""
+
+    def __init__(self, items: list[str], meter: _Meter) -> None:
+        super().__init__(items)
+        self._meter = meter
+
+    def __iter__(self) -> Iterator[str]:
+        for item in super().__iter__():
+            self._meter.add(1)
+            yield item
+
+    def __contains__(self, item: object) -> bool:
+        self._meter.add(len(self))
+        return super().__contains__(item)
+
+    def index(self, *args: Any) -> int:
+        self._meter.add(len(self))
+        return super().index(*args)
+
+    def count(self, item: object) -> int:
+        self._meter.add(len(self))
+        return super().count(item)
+
+    def __getitem__(self, key: Any) -> Any:
+        found = super().__getitem__(key)
+        self._meter.add(len(found) if isinstance(key, slice) else 1)
+        return found
+
+
+class _CountedDict(dict[str, Any]):
+    """A dict that counts the elements each read touches while the lock is held."""
+
+    def __init__(self, items: dict[str, Any], meter: _Meter) -> None:
+        super().__init__(items)
+        self._meter = meter
+
+    def __iter__(self) -> Iterator[str]:
+        for key in super().__iter__():
+            self._meter.add(1)
+            yield key
+
+    def keys(self) -> Iterator[str]:  # type: ignore[override]  # counted stand-in
+        return iter(self)
+
+    def values(self) -> Iterator[Any]:  # type: ignore[override]  # counted stand-in
+        return (self[key] for key in iter(self))
+
+    def items(self) -> Iterator[tuple[str, Any]]:  # type: ignore[override]  # counted stand-in
+        return ((key, self[key]) for key in iter(self))
+
+    def __getitem__(self, key: str) -> Any:
+        return super().__getitem__(key)
+
+
+class _AllocLock:
+    """An RLock that records, over every outermost hold, the peak bytes allocated and elements read."""
+
+    def __init__(self, lock: Any, meter: _Meter | None = None) -> None:
         self._lock = lock
+        self._meter = meter
         self._depth = 0
         self._base = 0
         self.peak = 0
+        self.reads = 0
 
     def __enter__(self) -> None:
         self._lock.acquire()
@@ -271,18 +342,31 @@ class _AllocLock:
         if self._depth == 1:
             tracemalloc.reset_peak()
             self._base = tracemalloc.get_traced_memory()[0]
+            if self._meter is not None:
+                self._meter.reads = 0
+                self._meter.holding = True
 
     def __exit__(self, *exc: object) -> None:
         if self._depth == 1:
             self.peak = max(self.peak, tracemalloc.get_traced_memory()[1] - self._base)
+            if self._meter is not None:
+                self._meter.holding = False
+                self.reads = max(self.reads, self._meter.reads)
         self._depth -= 1
         self._lock.release()
 
 
 def _peak_hold_bytes(store: GraphStore, scan: Callable[[GraphStore], object]) -> int:
     """The most bytes any one store-lock hold of ``scan`` allocated."""
+    return _measure_hold(store, scan, None)[0]
+
+
+def _measure_hold(
+    store: GraphStore, scan: Callable[[GraphStore], object], meter: _Meter | None
+) -> tuple[int, int]:
+    """The most bytes allocated and the most elements read by one hold of ``scan``."""
     real = store._lock
-    tracked = _AllocLock(real)
+    tracked = _AllocLock(real, meter)
     store._lock = tracked  # type: ignore[assignment]  # same protocol
     tracemalloc.start()
     try:
@@ -290,7 +374,23 @@ def _peak_hold_bytes(store: GraphStore, scan: Callable[[GraphStore], object]) ->
     finally:
         tracemalloc.stop()
         store._lock = real
-    return tracked.peak
+    return tracked.peak, tracked.reads
+
+
+def _hold_reads(store: GraphStore, scan: Callable[[GraphStore], object]) -> int:
+    """The most flow-order, times and late-root elements one hold of ``scan`` read."""
+    cache = store._flow_cache
+    assert cache is not None, "run a scan first so the flow order is published"
+    meter = _Meter()
+    store._flow_cache = cache._replace(
+        order=_CountedList(cache.order, meter),
+        times=_CountedDict(cache.times, meter),
+        extra_order=_CountedList(cache.extra_order, meter),
+    )
+    try:
+        return _measure_hold(store, scan, meter)[1]
+    finally:
+        store._flow_cache = cache
 
 
 @pytest.mark.parametrize("scan", sorted(GRAPH_SCANS))
@@ -306,6 +406,21 @@ def test_graph_scan_hold_allocates_no_more_at_more_roots(
     big = _peak_hold_bytes(many_roots_store, run)
     assert big <= small + ALLOC_SLACK_BYTES, (
         f"{scan}: a hold allocated {small} bytes at {GRAPH_MID} roots, {big} at {GRAPH_BIG}"
+    )
+
+
+@pytest.mark.parametrize("scan", sorted(GRAPH_SCANS))
+def test_graph_scan_hold_reads_no_more_of_the_flow_snapshot_at_more_roots(
+    scan: str, mid_roots_store: GraphStore, many_roots_store: GraphStore
+) -> None:
+    """A hold that scans, searches or aggregates the order or times reads per root."""
+    run = SCANS[scan]
+    run(mid_roots_store)
+    run(many_roots_store)
+    small = _hold_reads(mid_roots_store, run)
+    big = _hold_reads(many_roots_store, run)
+    assert big <= small, (
+        f"{scan}: a hold read {small} elements at {GRAPH_MID} roots, {big} at {GRAPH_BIG}"
     )
 
 
