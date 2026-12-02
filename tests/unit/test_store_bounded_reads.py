@@ -505,6 +505,22 @@ def test_snapshot_proxies_count_a_read_of_every_root(
     assert _hold_reads(mid_roots_store, _under_lock(_O_N_READS[name])) >= GRAPH_MID
 
 
+def test_snapshot_proxy_counts_a_read_of_the_late_roots() -> None:
+    """Positive control for ``extra_order``: empty in a static store, so it needs a late root."""
+    store = _roots_store(50)
+    _FLOW_SCAN(store)
+    store.add_event(
+        TaskEvent(
+            task_id="late", name="app.flow", state=TaskState.SUCCESS, timestamp=NOW
+        )
+    )
+    _FLOW_SCAN(store)  # times the late root: it joins ``extra_order``
+    cache = store._flow_cache
+    assert cache is not None
+    assert cache.extra_order == ["late"]
+    assert _hold_reads(store, _under_lock(lambda c, s: list(c.extra_order))) == 1
+
+
 @pytest.mark.parametrize("name", sorted(_REFUSED_READS))
 def test_snapshot_proxies_refuse_reads_they_do_not_count(
     name: str, mid_roots_store: GraphStore
