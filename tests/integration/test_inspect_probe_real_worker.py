@@ -34,7 +34,7 @@ TIMEOUT_S = 40
 READY_DELAY_S = 3
 FLEET = "no_workers_online"
 # The confirm comes after the first request's own attempt, one shared interval and
-# the probe's attempt. Idle on a 2-vCPU host that is 1.6 + 2.0 + 1.5 = 5.1 s
+# the probe's attempt. Idle on a 2-vCPU host that is 1.6 s + the interval + 1.5 s, about 5.1 s
 # (measured 5.2 to 5.9 s) and 7.4 s under two CPU burners, so the bound is three
 # times the idle sum: a slow runner passes, a confirm that never comes fails.
 FIRST_REQUEST_ATTEMPT_S = 1.6

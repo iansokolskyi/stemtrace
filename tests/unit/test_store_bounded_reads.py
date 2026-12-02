@@ -244,16 +244,20 @@ def _best_hold_s(
 # copy nothing per root. Two deterministic checks guard that, because timing is
 # not one (a host's cache costs flaked it on CI):
 # - bytes allocated in a hold: a copy of any container grows it by 8+ bytes a root;
-# - elements of the flow order, the times and the late-root list that a hold
-#   reads (a scan, a membership test, a max): the work an allocation can't show.
-# Not covered: work that neither allocates nor reads those three, such as a
-# non-allocating scan of the graph's node dict.
+# - elements read in a hold from every container field of the published snapshot
+#   (``_FlowTimes``), through proxies that count the access paths they allow
+#   (iterate, contain, index, slice, keys, values, items, get, set, insert) and
+#   raise on any other. A scan, a search, a max or a reversed walk of those
+#   containers is counted or raises.
+# Not covered: work on a container outside the snapshot that neither allocates nor
+# raises, such as a non-allocating scan of the graph's node dict.
 GRAPH_SCANS = {
     "root_flows_unfiltered",
     "root_flows_from",
     "root_flows_to",
     "root_nodes_from",
 }
+_FLOW_SCAN = SCANS["root_flows_unfiltered"]
 ALLOC_SLACK_BYTES = 4_096  # a copy of 30k more roots is 240,000
 TASK_FACTOR, TASK_SLACK_S = 2.0, 0.003
 
@@ -270,59 +274,102 @@ class _Meter:
             self.reads += count
 
 
-class _CountedList(list[str]):
-    """A list that counts the elements each read touches while the lock is held."""
+class _Proxy:
+    """Base of the snapshot proxies: counts what a hold reads; refuses unlisted access.
 
-    def __init__(self, items: list[str], meter: _Meter) -> None:
-        super().__init__(items)
+    Not a list, dict or frozenset subclass: C code can't take a fast path around
+    it, and an operation it doesn't define raises instead of passing unseen.
+    """
+
+    def __init__(self, items: Any, meter: _Meter) -> None:
+        self._items = items
         self._meter = meter
 
-    def __iter__(self) -> Iterator[str]:
-        for item in super().__iter__():
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def __iter__(self) -> Iterator[Any]:
+        for item in self._items:
             self._meter.add(1)
             yield item
 
     def __contains__(self, item: object) -> bool:
-        self._meter.add(len(self))
-        return super().__contains__(item)
+        self._meter.add(len(self._items) if self._scans_to_contain else 1)
+        return item in self._items
 
-    def index(self, *args: Any) -> int:
-        self._meter.add(len(self))
-        return super().index(*args)
+    def __eq__(self, other: object) -> bool:
+        raise TypeError("compare of a snapshot container is not instrumented")
 
-    def count(self, item: object) -> int:
-        self._meter.add(len(self))
-        return super().count(item)
+    __hash__ = None  # type: ignore[assignment]  # a proxy is not hashable
+
+    def __reversed__(self) -> Iterator[Any]:
+        raise TypeError("reversed() of a snapshot container is not instrumented")
+
+    _scans_to_contain = False
+
+
+class _ListProxy(_Proxy):
+    _scans_to_contain = True
 
     def __getitem__(self, key: Any) -> Any:
-        found = super().__getitem__(key)
+        found = self._items[key]
         self._meter.add(len(found) if isinstance(key, slice) else 1)
         return found
 
+    def index(self, *args: Any, **kwargs: Any) -> int:
+        self._meter.add(len(self._items))
+        return self._items.index(*args, **kwargs)
 
-class _CountedDict(dict[str, Any]):
-    """A dict that counts the elements each read touches while the lock is held."""
+    def count(self, item: object) -> int:
+        self._meter.add(len(self._items))
+        return self._items.count(item)
 
-    def __init__(self, items: dict[str, Any], meter: _Meter) -> None:
-        super().__init__(items)
-        self._meter = meter
+    def insert(self, position: int, item: Any) -> None:
+        self._meter.add(1)
+        self._items.insert(position, item)
 
-    def __iter__(self) -> Iterator[str]:
-        for key in super().__iter__():
-            self._meter.add(1)
-            yield key
 
-    def keys(self) -> Iterator[str]:  # type: ignore[override]  # counted stand-in
+class _DictProxy(_Proxy):
+    def __getitem__(self, key: str) -> Any:
+        self._meter.add(1)
+        return self._items[key]
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self._meter.add(1)
+        self._items[key] = value
+
+    def get(self, key: str, default: Any = None) -> Any:
+        self._meter.add(1)
+        return self._items.get(key, default)
+
+    def keys(self) -> Iterator[str]:
         return iter(self)
 
-    def values(self) -> Iterator[Any]:  # type: ignore[override]  # counted stand-in
-        return (self[key] for key in iter(self))
+    def values(self) -> Iterator[Any]:
+        return (self._items[key] for key in iter(self))
 
-    def items(self) -> Iterator[tuple[str, Any]]:  # type: ignore[override]  # counted stand-in
-        return ((key, self[key]) for key in iter(self))
+    def items(self) -> Iterator[tuple[str, Any]]:
+        return ((key, self._items[key]) for key in iter(self))
 
-    def __getitem__(self, key: str) -> Any:
-        return super().__getitem__(key)
+
+class _SetProxy(_Proxy):
+    pass
+
+
+def _proxied(value: object, meter: _Meter, field: str) -> object:
+    """The value itself if it is a number, else its counting proxy; any other type fails."""
+    if isinstance(value, (int, float)):
+        return value
+    for kind, proxy in (
+        (list, _ListProxy),
+        (dict, _DictProxy),
+        (frozenset, _SetProxy),
+    ):
+        if isinstance(value, kind):
+            return proxy(value, meter)
+    raise AssertionError(
+        f"_FlowTimes.{field} is a {type(value).__name__}: instrument it"
+    )
 
 
 class _AllocLock:
@@ -378,14 +425,12 @@ def _measure_hold(
 
 
 def _hold_reads(store: GraphStore, scan: Callable[[GraphStore], object]) -> int:
-    """The most flow-order, times and late-root elements one hold of ``scan`` read."""
+    """The most snapshot elements one hold of ``scan`` read; every container field is proxied."""
     cache = store._flow_cache
     assert cache is not None, "run a scan first so the flow order is published"
     meter = _Meter()
-    store._flow_cache = cache._replace(
-        order=_CountedList(cache.order, meter),
-        times=_CountedDict(cache.times, meter),
-        extra_order=_CountedList(cache.extra_order, meter),
+    store._flow_cache = type(cache)(
+        *(_proxied(getattr(cache, f), meter, f) for f in cache._fields)
     )
     try:
         return _measure_hold(store, scan, meter)[1]
@@ -422,6 +467,77 @@ def test_graph_scan_hold_reads_no_more_of_the_flow_snapshot_at_more_roots(
     assert big <= small, (
         f"{scan}: a hold read {small} elements at {GRAPH_MID} roots, {big} at {GRAPH_BIG}"
     )
+
+
+def _under_lock(
+    read: Callable[[Any, GraphStore], object],
+) -> Callable[[GraphStore], None]:
+    """A scan that does ``read(snapshot, store)`` in one store-lock hold."""
+
+    def scan(store: GraphStore) -> None:
+        with store._lock:
+            read(store._flow_cache, store)
+
+    return scan
+
+
+_O_N_READS: dict[str, Callable[[Any, GraphStore], object]] = {
+    "iterate_order": lambda c, s: sum(1 for _ in c.order),
+    "list_of_order": lambda c, s: list(c.order),
+    "order_contains": lambda c, s: "zz" in c.order,
+    "max_of_times_values": lambda c, s: max(c.times.values()),
+    "dict_of_times": lambda c, s: dict(c.times),
+    "max_of_roots": lambda c, s: max(c.roots),
+}
+_REFUSED_READS: dict[str, Callable[[Any, GraphStore], object]] = {
+    "reversed_order": lambda c, s: max(reversed(c.order)),
+    "roots_subset_of_node_keys": lambda c, s: c.roots <= s._graph.nodes.keys(),
+    "order_equality": lambda c, s: c.order == [],
+}
+
+
+@pytest.mark.parametrize("name", sorted(_O_N_READS))
+def test_snapshot_proxies_count_a_read_of_every_root(
+    name: str, mid_roots_store: GraphStore
+) -> None:
+    """Positive control: each known O(roots) read meters one element per root."""
+    _FLOW_SCAN(mid_roots_store)
+    assert _hold_reads(mid_roots_store, _under_lock(_O_N_READS[name])) == GRAPH_MID
+
+
+@pytest.mark.parametrize("name", sorted(_REFUSED_READS))
+def test_snapshot_proxies_refuse_reads_they_do_not_count(
+    name: str, mid_roots_store: GraphStore
+) -> None:
+    """A read path the proxies don't count raises instead of passing unseen."""
+    _FLOW_SCAN(mid_roots_store)
+    with pytest.raises(
+        TypeError, match=r"not instrumented|unsupported operand|not supported"
+    ):
+        _hold_reads(mid_roots_store, _under_lock(_REFUSED_READS[name]))
+
+
+def test_snapshot_fields_are_all_numbers_or_instrumented_containers(
+    mid_roots_store: GraphStore,
+) -> None:
+    """A new ``_FlowTimes`` field of another type fails here until it is instrumented."""
+    _FLOW_SCAN(mid_roots_store)
+    cache = mid_roots_store._flow_cache
+    assert cache is not None
+    meter = _Meter()
+    kinds = {
+        f: type(_proxied(getattr(cache, f), meter, f)).__name__ for f in cache._fields
+    }
+    assert kinds == {
+        "changes": "int",
+        "ready_at": "float",
+        "times": "_DictProxy",
+        "order": "_ListProxy",
+        "roots": "_SetProxy",
+        "extra_order": "_ListProxy",
+    }
+    with pytest.raises(AssertionError, match="instrument it"):
+        _proxied(("a", "tuple"), meter, "new_field")
 
 
 @pytest.mark.parametrize("scan", sorted(set(SCANS) - GRAPH_SCANS))
