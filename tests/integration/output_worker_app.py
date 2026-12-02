@@ -21,6 +21,7 @@ import os
 import signal
 import sys
 import time
+from pathlib import Path
 
 import redis
 from celery import Celery, Task
@@ -207,16 +208,42 @@ def replaced(self: Task) -> None:
     self.replace(noisy.si())
 
 
+def _touch_after_first_sleep(marker: str | None) -> float:
+    """Sleep once, then create ``marker``; return the seconds slept.
+
+    The marker proves the task has already been through ``time.sleep``, so a signal
+    sent once it exists lands while the task sleeps, not while it starts up.
+    """
+    if marker is None:
+        return 0.0
+    time.sleep(_MARKER_DELAY_S)
+    with Path(marker).open("w"):
+        pass
+    return _MARKER_DELAY_S
+
+
+_MARKER_DELAY_S = 0.2
+
+
 @app.task(name="output_test.sleepy")
-def sleepy(seconds: float) -> str:
-    """Run for ``seconds``, long enough to stop the worker meanwhile."""
-    time.sleep(seconds)
+def sleepy(seconds: float, marker: str | None = None) -> str:
+    """Run for ``seconds``, long enough to stop the worker meanwhile.
+
+    With ``marker``, create that file after the first 0.2 s asleep.
+    """
+    time.sleep(seconds - _touch_after_first_sleep(marker))
     return "slept"
 
 
 @app.task(name="output_test.busy")
-def busy(seconds: float) -> str:
-    """Run Python code for ``seconds`` without yielding to gevent's hub."""
+def busy(seconds: float, marker: str | None = None) -> str:
+    """Run Python code for ``seconds`` without yielding to gevent's hub.
+
+    With ``marker``, create that file just before the loop starts.
+    """
+    if marker is not None:
+        with Path(marker).open("w"):
+            pass
     end = time.perf_counter() + seconds
     while time.perf_counter() < end:
         pass
