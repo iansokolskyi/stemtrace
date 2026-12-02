@@ -31,6 +31,7 @@ needs_celery_55 = pytest.mark.skipif(
 )
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TIMEOUT_SECONDS = 60
+MARKER_SETTLE_S = 0.3
 
 
 def _redis_available() -> bool:
@@ -151,10 +152,27 @@ def worker(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Stoppable
 
 
 def _start_sleepy(
-    worker: StoppableWorker, seconds: float, name: str = "output_test.sleepy"
+    worker: StoppableWorker,
+    seconds: float,
+    name: str = "output_test.sleepy",
+    *,
+    marker: Path | None = None,
 ) -> str:
-    task_id = str(worker.sender.send_task(name, args=[seconds], queue=worker.queue).id)
+    """Send the task and wait for STARTED, then for ``marker`` if the task is to write one.
+
+    STARTED is published before the task body runs, so a signal sent on it can land
+    while the task is still starting up; the marker is written from inside the body.
+    """
+    args = [seconds] if marker is None else [seconds, str(marker)]
+    task_id = str(worker.sender.send_task(name, args=args, queue=worker.queue).id)
     worker.wait("STARTED", lambda es: TaskState.STARTED in _task_states(es, task_id))
+    if marker is not None:
+        deadline = time.monotonic() + TIMEOUT_SECONDS
+        while not marker.exists():
+            assert time.monotonic() < deadline, "the task never wrote its marker"
+            time.sleep(0.05)
+        # The task sleeps again straight after writing the marker; let it get there.
+        time.sleep(MARKER_SETTLE_S)
     return task_id
 
 
@@ -302,7 +320,8 @@ def test_gevent_cold_stop_end_depends_on_what_the_task_is_doing(
     on I/O, Celery's cold-shutdown handler fails joining the pool
     (BlockingSwitchOutError) and the worker ends with worker_shutdown. Either
     way the task is cancelled first."""
-    task_id = _start_sleepy(gevent_worker, 12, task)
+    marker = gevent_worker.log_path.with_name("task.marker")
+    task_id = _start_sleepy(gevent_worker, 12, task, marker=marker)
 
     gevent_worker.proc.send_signal(signal.SIGQUIT)
     gevent_worker.proc.wait(timeout=TIMEOUT_SECONDS)

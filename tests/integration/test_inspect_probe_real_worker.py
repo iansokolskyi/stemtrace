@@ -25,15 +25,23 @@ from stemtrace.server import store as store_module
 from stemtrace.server.api import params, routes
 from stemtrace.server.api.schemas import WorkerStatus
 from stemtrace.server.fastapi.extension import StemtraceExtension
+from stemtrace.server.inspect_probe import INSPECT_REFRESH_MIN_INTERVAL_SECONDS
 from stemtrace.transports import get_transport
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/15")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TIMEOUT_S = 40
 READY_DELAY_S = 3
-# One shared interval (2 s) plus one attempt (three 0.5 s calls), with margin.
 FLEET = "no_workers_online"
-CONFIRM_BOUND_S = 8.0
+# The confirm comes after the first request's own attempt, one shared interval and
+# the probe's attempt. Idle on a 2-vCPU host that is 1.6 s + the interval + 1.5 s, about 5.1 s
+# (measured 5.2 to 5.9 s) and 7.4 s under two CPU burners, so the bound is three
+# times the idle sum: a slow runner passes, a confirm that never comes fails.
+FIRST_REQUEST_ATTEMPT_S = 1.6
+PROBE_ATTEMPT_S = 1.5
+CONFIRM_BOUND_S = 3 * (
+    FIRST_REQUEST_ATTEMPT_S + INSPECT_REFRESH_MIN_INTERVAL_SECONDS + PROBE_ATTEMPT_S
+)
 BROADCASTS = 25
 MISSED_BROADCAST = 8  # the one broadcast the worker is stopped across
 BROADCAST_GAP_S = 2.1  # just over the interval two misses need
